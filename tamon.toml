@@ -1,0 +1,98 @@
+# Fourier 工作区配置。修改后重新打开程序。
+[paths]
+workdir = "~/Library/Mobile Documents/com~apple~CloudDocs/LakeHouse/Fourier"
+data_dir = "data"
+database = "fourier.sqlite3"
+notes_export_dir = ""
+wind_python = "/Applications/Wind API.app/Contents/python"
+[sources]
+US = ["wind","yfinance"]
+HK = ["wind","akshare","yfinance"]
+CN = ["wind","akshare"]
+IDX = ["wind","akshare","yfinance"]
+[sources.wind]
+mode = "auto"
+[sync]
+history_start = "2008-01-01"
+overlap_days = 5
+price_revision = 0.005
+volume_revision = 0.05
+quote_rounding_relative = 0.0000001
+factor_tolerance = 0.00001
+earnings_days = 30
+earnings_age_days = 100
+timeout = 12
+wind_timeout = 18
+wind_login_seconds = 120
+refresh_minutes = 30
+event_days = 5
+usage_days = 30
+[benchmarks.default]
+US = "IDX:SPX"
+HK = "IDX:HSI"
+CN = "IDX:CSI300"
+[stage]
+ma_weeks = 30
+short_weeks = 10
+long_weeks = 40
+slope_lookback = 4
+slope_flat_pct = 0.15
+confirm_weeks = 2
+rs_ma_weeks = 52
+rs_change_weeks = 13
+breakout_vol_ratio = 2.0
+volume_weeks = 10
+event_weeks = 4
+[trend]
+fast = 50
+mid = 150
+slow = 200
+rising_days = 21
+year = 252
+low_multiple = 1.30
+high_multiple = 0.75
+neutral_score = 6
+[avwap]
+year = 252
+test_pct = 1.0
+event_days = 5
+[profile]
+window = 252
+bins = 60
+value_area = 0.70
+nodes = 3
+[chan]
+bi_strict = true
+bs_type = "1,1p,2,2s,3a,3b"
+print_warning = false
+trigger_step = false
+daily_window = 1000
+recent_daily = 10
+recent_weekly = 3
+[levels]
+merge_pct = 1.0
+nearby = 2
+[ui]
+theme = "light"
+palette_version = 3
+red_up = false
+min_bars = 8
+up_color = "#1a9a5b"
+down_color = "#d23f31"
+positive = "#395988"
+neutral = "#687785"
+caution = "#A8580A"
+negative = "#9A3B5C"
+accent = "#495AA6"
+ink = "#383838"
+background = "#F4F4F5"
+sidebar = "#EBEBED"
+palette = ["#317F89","#C08539","#76659F","#4A76AC","#9E626A","#748549","#83694B","#57767D"]
+ranges = [126,252,756,1260,0]
+[markets]
+US = "XNYS"
+HK = "XHKG"
+CN = "XSHG"
+
+[cases]
+start = "2022-01-01"

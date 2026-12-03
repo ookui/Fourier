@@ -1,0 +1,30 @@
+{
+  "US:NVDA": [
+    {
+      "period": "FY2026Q2",
+      "announce_date": "2025-08-27",
+      "timing": "unknown",
+      "source": "https://investor.nvidia.com/news/press-release-details/2025/NVIDIA-Announces-Financial-Results-for-Second-Quarter-Fiscal-2026/"
+    },
+    {
+      "period": "FY2026Q3",
+      "announce_date": "2025-11-19",
+      "timing": "unknown",
+      "source": "https://investor.nvidia.com/news/press-release-details/2025/NVIDIA-Announces-Financial-Results-for-Third-Quarter-Fiscal-2026/"
+    }
+  ],
+  "HK:0700": [
+    {
+      "period": "2025Q2",
+      "announce_date": "2025-08-13",
+      "timing": "unknown",
+      "source": "https://static.www.tencent.com/uploads/2025/08/13/56af6c5c98acdc7bd757a7bd208d8189.pdf"
+    },
+    {
+      "period": "2025Q3",
+      "announce_date": "2025-11-13",
+      "timing": "unknown",
+      "source": "https://static.www.tencent.com/uploads/2025/11/13/a33b6f19738615834787623f17d20ba3.pdf"
+    }
+  ]
+}

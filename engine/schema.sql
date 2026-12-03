@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS instruments(id TEXT PRIMARY KEY,market TEXT,code TEXT,name TEXT,currency TEXT,exchange TEXT,list_date TEXT,bench_id TEXT,primary_source TEXT,wind_code TEXT,group_name TEXT,archived INTEGER DEFAULT 0,gen INTEGER DEFAULT 0,revision INTEGER DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS bars_daily(instrument_id TEXT,gen INTEGER,date TEXT,open REAL,high REAL,low REAL,close REAL,volume REAL,amount REAL,source TEXT,fetched_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(instrument_id,gen,date));
+CREATE TABLE IF NOT EXISTS bars_daily_archive AS SELECT *,CURRENT_TIMESTAMP AS archived_at,'' AS reason FROM bars_daily WHERE 0;
+CREATE TABLE IF NOT EXISTS adj_factors(instrument_id TEXT,gen INTEGER,date TEXT,factor REAL,source TEXT,PRIMARY KEY(instrument_id,gen,date));
+CREATE TABLE IF NOT EXISTS factors_archive AS SELECT *,CURRENT_TIMESTAMP AS archived_at,'' AS reason FROM adj_factors WHERE 0;
+CREATE TABLE IF NOT EXISTS earnings_events(instrument_id TEXT,period TEXT,announce_date TEXT,timing TEXT,source TEXT,is_manual INTEGER,hidden INTEGER DEFAULT 0,PRIMARY KEY(instrument_id,period));
+CREATE TABLE IF NOT EXISTS custom_anchors(id INTEGER PRIMARY KEY,instrument_id TEXT,date TEXT,label TEXT,note TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,hidden INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,instrument_id TEXT,method TEXT,body_md TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP,hidden INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sync_state(instrument_id TEXT PRIMARY KEY,first_bar_date TEXT,last_bar_date TEXT,last_factor_date TEXT,last_factor_value REAL,last_sync_at TEXT,last_full_at TEXT,status TEXT,message TEXT,last_earnings_at TEXT);
+CREATE TABLE IF NOT EXISTS source_usage(ts TEXT DEFAULT CURRENT_TIMESTAMP,source TEXT,instrument_id TEXT,endpoint TEXT,fields INTEGER,rows INTEGER,ok INTEGER,message TEXT);
+CREATE TABLE IF NOT EXISTS analysis_cache(instrument_id TEXT,method TEXT,timeframe TEXT,params_hash TEXT,data_version TEXT,result_json BLOB,computed_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(instrument_id,method,timeframe,params_hash));
+CREATE TABLE IF NOT EXISTS overview_cache(instrument_id TEXT PRIMARY KEY,version TEXT,body TEXT);
+CREATE TABLE IF NOT EXISTS chan_bsp_history(instrument_id TEXT,timeframe TEXT,run_at TEXT DEFAULT CURRENT_TIMESTAMP,version TEXT,bsp_json TEXT,events TEXT,PRIMARY KEY(instrument_id,timeframe,version));
+CREATE TABLE IF NOT EXISTS source_changes(instrument_id TEXT,ts TEXT DEFAULT CURRENT_TIMESTAMP,reason TEXT,report TEXT);

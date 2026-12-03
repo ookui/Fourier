@@ -1,0 +1,115 @@
+import unittest, tempfile
+from engine.store import Store
+from engine.sync import sync
+from engine.data.symbols import parse
+from engine.data.calendar import latest, incomplete_week
+from engine.config import defaults
+
+
+def bar(d, p=10, q=100, f=1):
+    return dict(
+        date=d, open=p, high=p + 1, low=p - 1, close=p, volume=q, factor=f, amount=None
+    )
+
+
+class StorageTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.s = Store(self.tmp.name)
+        self.i = self.s.add("NVDA")
+        self.s.cfg["sources"]["US"] = ["yfinance"]
+        self.history = [bar("2024-01-02"), bar("2024-01-03")]
+        self.calls = []
+
+    def tearDown(self):
+        self.s.db.close()
+        self.s.lock.close()
+        self.tmp.cleanup()
+
+    def fetch(self, s, src, i, act, start, end):
+        self.calls.append((src, act, start, end))
+        if act == "history":
+            return dict(
+                rows=[b for b in self.history if start <= b["date"] <= end],
+                profile=dict(name="NVIDIA", list_date="1999-01-22"),
+            )
+        if act == "factors":
+            return self.history
+        return [] if act == "earnings" else {}
+
+    def update(self, end="2024-01-03", **kw):
+        return sync(self.s, self.i, cutoff=end, fetcher=self.fetch, **kw)
+
+    def test_increment_and_zero_calls(self):
+        self.update()
+        self.calls.clear()
+        self.assertEqual(self.update(), "已是最新")
+        self.assertFalse(self.calls)
+        self.history.append(bar("2024-01-04"))
+        self.update("2024-01-04")
+        self.assertEqual(self.calls[0][2], "2024-01-02")
+        self.assertEqual(len(self.s.frame(self.i)), 3)
+
+    def test_revision_archive(self):
+        self.update()
+        self.history[0] = bar("2024-01-02", 20)
+        self.history.append(bar("2024-01-04"))
+        self.update("2024-01-04")
+        self.assertEqual(self.s.frame(self.i).iloc[0].close, 20)
+        self.assertEqual(
+            self.s.one("SELECT count(*) n FROM bars_daily_archive")["n"], 2
+        )
+        self.assertEqual(
+            self.s.one("SELECT close FROM bars_daily_archive ORDER BY date")["close"],
+            10,
+        )
+
+    def test_factor_only(self):
+        self.update()
+        self.calls.clear()
+        self.history[1]["factor"] = 2
+        self.history.append(bar("2024-01-04", f=2))
+        self.update("2024-01-04")
+        self.assertEqual([c[1] for c in self.calls], ["history", "factors"])
+        self.assertEqual(list(self.s.frame(self.i).factor), [1.0, 2.0, 2.0])
+
+    def test_offline_and_transaction(self):
+        self.update()
+        before = self.s.frame(self.i)
+
+        def fail(*args):
+            raise ValueError("不可用")
+
+        msg = sync(self.s, self.i, fetcher=fail, cutoff="2024-01-04")
+        self.assertIn("离线数据", msg)
+        self.assertTrue(before.equals(self.s.frame(self.i)))
+        with self.assertRaises(KeyError):
+            self.s.commit_bars(self.i, [dict(date="2024-02-01")], "windpy", True)
+        self.assertTrue(before.equals(self.s.frame(self.i)))
+
+    def test_lock(self):
+        other = Store(self.tmp.name)
+        try:
+            self.assertTrue(other.readonly)
+            with self.assertRaises(ValueError):
+                other.add("AMD")
+        finally:
+            other.db.close()
+            other.lock.close()
+
+    def test_symbols(self):
+        for inp, out in [
+            ("700", "HK:0700"),
+            ("09988", "HK:9988"),
+            ("sh600519", "CN:600519.SH"),
+            ("920001", "CN:920001.BJ"),
+            ("BRK.B", "US:BRK.B"),
+            ("SPX", "IDX:SPX"),
+        ]:
+            self.assertEqual(parse(inp), out)
+
+    def test_market_clock(self):
+        c = defaults()
+        self.assertEqual(latest("US:NVDA", c, "2024-11-29T17:59:00Z"), "2024-11-27")
+        self.assertEqual(latest("US:NVDA", c, "2024-11-29T18:00:00Z"), "2024-11-29")
+        self.assertFalse(incomplete_week("US:NVDA", c, "2024-03-28"))

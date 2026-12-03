@@ -1,0 +1,52 @@
+{
+  "US:NVDA": {
+    "source": "yfinance",
+    "end": "2026-12-02",
+    "profile": {
+      "name": "NVIDIA Corporation",
+      "currency": "USD",
+      "list_date": "1999-01-22"
+    }
+  },
+  "CN:600519.SH": {
+    "source": "yfinance",
+    "end": "2026-12-02",
+    "profile": {
+      "name": "Kweichow Moutai Co., Ltd.",
+      "currency": "CNY",
+      "list_date": "2001-08-27"
+    }
+  },
+  "HK:0700": {
+    "source": "yfinance",
+    "end": "2026-12-02",
+    "profile": {
+      "name": "Tencent Holdings Limited",
+      "currency": "HKD",
+      "list_date": "2004-06-16"
+    }
+  },
+  "IDX:SPX": {
+    "source": "yfinance",
+    "end": "2026-12-02",
+    "profile": {
+      "name": "S&P 500",
+      "currency": "USD",
+      "list_date": "1927-12-30"
+    }
+  },
+  "IDX:HSI": {
+    "source": "yfinance",
+    "end": "2026-12-02",
+    "profile": {
+      "name": "HANG SENG INDEX",
+      "currency": "HKD",
+      "list_date": "1986-12-31"
+    }
+  },
+  "IDX:CSI300": {
+    "source": "akshare",
+    "end": "2026-12-02",
+    "profile": {}
+  }
+}
