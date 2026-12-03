@@ -144,7 +144,7 @@ class Service:
                 [
                     state.get("last_bar_date", ""),
                     state.get("last_factor_value", ""),
-                    "studies-v2",
+                    "studies-v3",
                     inst["revision"],
                     b["id"],
                     b["revision"],
@@ -158,6 +158,7 @@ class Service:
                                 "profile",
                                 "chan",
                                 "levels",
+                                "playbook",
                                 "sync",
                             )
                         }
@@ -227,6 +228,7 @@ class Service:
         snapshot = dict(
             spark=adjust(raw).close.tail(32).tolist(),
             cards=[compact(by[k]) for k in ORDER],
+            playbook=by["summary"]["playbook"],
             last=date,
             events=events,
             partial=partial,
@@ -267,7 +269,15 @@ class Service:
             records = []
         for row in records:
             cache = row.pop("cache")
-            row.update(json.loads(cache) if cache else {})
+            data = json.loads(cache) if cache else {}
+            # Caches written before the scenario view lack it; refresh once.
+            if data and "playbook" not in data and not s.readonly:
+                try:
+                    with s.compute_lock:
+                        data = self.compute(row["id"])
+                except Exception:
+                    pass
+            row.update(data)
             if row.get("status") in ("最新", None):
                 try:
                     row["status"] = (
@@ -327,6 +337,20 @@ class Service:
                 else self.compute(i, asof, a.get("params"), m)
             )
             r = main.copy()
+        if m == "summary" and len(b):
+            from engine.analysis import line
+
+            base = dict(layers=[])
+            if tf == "W":
+                wk = weekly(b)
+                for k in ("short_weeks", "ma_weeks"):
+                    n = s.cfg["stage"][k]
+                    line(base, "ma" + str(n), f"MA{n} 周", wk.close.rolling(n).mean())
+            else:
+                for k in ("fast", "slow"):
+                    n = s.cfg["trend"][k]
+                    line(base, k, f"SMA{n}", b.close.rolling(n).mean())
+            r["layers"] = base["layers"] + r["layers"]
         if m == "levels":
             for l, v in zip(r["layers"], r["levels"]):
                 l["sources"] = list(dict.fromkeys(z["source"] for z in v["members"]))
@@ -376,6 +400,11 @@ class Service:
                 (a["id"],),
             ),
         )
+        r["playbook"] = (
+            replay_methods["summary"]
+            if replay_methods
+            else self.compute(a["id"], asof, method="summary")
+        ).get("playbook")
         if asof:
             r["anchors"] = [p for p in r["anchors"] if p["date"] <= asof]
             r["earnings"] = [p for p in r["earnings"] if p["announce_date"] <= asof]

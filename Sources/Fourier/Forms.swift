@@ -361,7 +361,7 @@ struct SettingsPane: View {
               do {
                 _ = try await m.call("config", ["text": config])
                 m.sheet = ""
-                await m.start(practice: m.practice)
+                await m.start(practice: m.practice, restart: true)
               } catch { self.error = error.localizedDescription }
             }
           }.disabled(m.home["readonly"].flag || !m.busy.isEmpty)

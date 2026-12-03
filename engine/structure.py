@@ -137,6 +137,7 @@ def chan(d, tf, p):
         ),
         None,
     )
+    r["latest_point"] = latest
     tone = "neutral"
     if latest:
         if latest["buy"] and pos == "中枢上方" and not latest["dashed"]:

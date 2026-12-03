@@ -22,7 +22,7 @@ import SwiftUI
         }
         .onReceive(
           NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
-        ) { _ in model.engine?.stop() }
+        ) { _ in model.stopAll() }
     }
     .windowToolbarStyle(.unifiedCompact(showsTitle: false))
     .defaultSize(width: 1380, height: 860)
@@ -45,10 +45,26 @@ import SwiftUI
           .disabled(model.forwardHistory.isEmpty || !model.sheet.isEmpty || model.fetching)
       }
       CommandMenu("研究") {
-        Button("资产观察") { model.showHome() }.keyboardShortcut("1")
+        Button("全部资产") { model.showHome() }.keyboardShortcut("1")
         Button("更新当前资产") { Task { await model.synchronize(model.id, withBenchmark: true) } }
           .disabled(model.id.isEmpty || model.home["readonly"].flag)
         Button("全部更新") { Task { await model.updateAll() } }.disabled(model.home["readonly"].flag)
+        Divider()
+        ForEach(Array(methodOrder.enumerated()), id: \.element) { n, key in
+          Button(titles[key] ?? key) { model.drill(key) }
+            .keyboardShortcut(KeyEquivalent(Character(String(n + 1))), modifiers: .option)
+            .disabled(model.page != "asset" || !model.sheet.isEmpty)
+        }
+        Divider()
+        Button("开关历史回放") { model.requestReplay(0) }.keyboardShortcut("r", modifiers: .option)
+          .disabled(model.page != "asset" || !model.sheet.isEmpty)
+        Button("回放上一根") { model.requestReplay(-1) }.keyboardShortcut(.leftArrow, modifiers: .option)
+          .disabled(model.page != "asset" || !model.sheet.isEmpty)
+        Button("回放下一根") { model.requestReplay(1) }.keyboardShortcut(.rightArrow, modifiers: .option)
+          .disabled(model.page != "asset" || !model.sheet.isEmpty)
+      }
+      CommandGroup(replacing: .help) {
+        Button("Fourier 使用说明") { model.sheet = "guide" }.keyboardShortcut("?", modifiers: .command)
       }
     }
   }
@@ -59,30 +75,50 @@ struct Shell: View {
   var body: some View {
     NavigationSplitView {
       VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 8) {
-          Brand().frame(width: 27, height: 27)
-          Text("技术分析研习").font(.headline)
-        }.padding(.horizontal, 19).padding(.vertical, 10)
+        HStack(spacing: 10) {
+          Brand().frame(width: 32, height: 32)
+          Text("Fourier").font(.system(size: 21, weight: .semibold, design: .rounded))
+        }.padding(.horizontal, 17).padding(.vertical, 9)
+        Divider()
+        VStack(alignment: .leading, spacing: 7) {
+          HStack(spacing: 2) {
+            ForEach([("我的资产", false), ("历史案例", true)], id: \.1) { title, value in
+              Button {
+                if value != m.practice { Task { await m.start(practice: value) } }
+              } label: {
+                Text(title).font(.system(size: 12, weight: m.practice == value ? .semibold : .regular))
+                  .frame(maxWidth: .infinity).padding(.vertical, 4)
+                  .foregroundStyle(m.practice == value ? Color.white : Color.primary)
+                  .background(m.practice == value ? m.color("action") : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                  .contentShape(Rectangle())
+              }.buttonStyle(.plain).hoverHighlight(radius: 5, strength: m.practice == value ? 0 : 0.06)
+                .accessibilityAddTraits(m.practice == value ? .isSelected : [])
+            }
+          }
+          .padding(2)
+          .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+          .disabled(m.fetching)
+          Text(m.practice ? "内置三只股票与三个指数，独立数据，用于练习和回放。" : "自选资产与基准指数，按交易日增量更新。")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.padding(.horizontal, 14).padding(.vertical, 12)
         Divider()
         ScrollView {
-          VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("工作区")
-            nav("资产观察", "square.grid.2x2", m.page == "home" && m.group.isEmpty) { m.showHome() }
-            nav("归档资产", "archivebox", m.archive) { m.showHome(archived: true) }
-            SectionTitle("资产分组")
+          VStack(alignment: .leading, spacing: 2) {
+            SectionTitle("资产")
+            nav("全部资产", "square.grid.2x2", !m.archive && m.group.isEmpty,
+                count: m.rows.filter { !$0["archived"].flag }.count) { m.showHome() }
             ForEach(
               Array(Set(m.rows.filter { !$0["archived"].flag }.map { $0["group_name"].string }))
                 .sorted(), id: \.self
             ) { g in
-              nav(g, "folder", m.group == g && m.page == "home") { m.showHome(g) }
+              nav(groupTitle(g), "folder", !m.archive && m.group == g,
+                  count: m.rows.filter { !$0["archived"].flag && $0["group_name"].string == g }.count,
+                  indent: true) { m.showHome(g) }
             }
-            SectionTitle("学习")
-            nav(m.practice ? "返回个人工作区" : "历史案例", "book.pages", m.practice) {
-              Task { await m.start(practice: !m.practice) }
-            }
-            if m.practice {
-              Text("按交易所收盘日更新").font(.caption).foregroundStyle(.secondary).padding(
-                .leading, 18)
+            if !m.practice {
+              nav("归档", "archivebox", m.archive, count: m.rows.filter { $0["archived"].flag }.count) {
+                m.showHome(archived: true)
+              }
             }
           }.padding(10)
         }
@@ -93,10 +129,8 @@ struct Shell: View {
       VStack(spacing: 0) {
         if m.fetching {
           ProgressView("正在打开工作区…").frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if m.page == "method" {
-          MethodView().id(m.id + (m.method == "environment" ? ".benchmark" : ".asset"))
         } else if m.page == "asset" {
-          AssetView().id(m.id)
+          Workbench().id(m.id)
         } else {
           HomeView()
         }
@@ -124,17 +158,15 @@ struct Shell: View {
               .buttonStyle(.borderless).disabled(m.backHistory.isEmpty || m.fetching).help("后退 (⌘[)")
             Button { Task { await m.navigate(back: false) } } label: { Image(systemName: "chevron.right") }
               .buttonStyle(.borderless).disabled(m.forwardHistory.isEmpty || m.fetching).help("前进 (⌘])")
-            if m.page == "method" || m.page == "asset" {
-              Button("资产观察") { m.showHome() }.buttonStyle(.plain)
+            if m.page == "asset" {
+              Button(m.group.isEmpty ? "全部资产" : groupTitle(m.group)) { m.showHome(m.group) }.buttonStyle(.plain)
               Text("/").foregroundStyle(.tertiary)
-              Button(m.id) { m.showAsset() }.buttonStyle(.plain)
-              if m.page == "method" {
-                Text("/").foregroundStyle(.tertiary)
-                Text(titles[m.method] ?? "")
-              }
+              Button(m.overview["instrument"].text("name", m.id)) { m.drill("summary") }.buttonStyle(.plain)
+              Text("/").foregroundStyle(.tertiary)
+              Text(titles[m.method] ?? "")
             } else {
               Image(systemName: m.practice ? "book" : "rectangle.3.group")
-              Text(m.practice ? "历史案例工作区" : "个人研究工作区")
+              Text(m.practice ? "历史案例 · 练习" : "我的资产")
             }
           }.font(.callout)
         }
@@ -149,6 +181,8 @@ struct Shell: View {
             } else {
               Label("本地数据库", systemImage: "internaldrive")
             }
+            Button { m.sheet = "guide" } label: { Image(systemName: "questionmark.circle") }
+              .buttonStyle(.borderless).help("使用说明（⌘?）")
           }.font(.caption).foregroundStyle(.secondary)
         }
       }
@@ -166,6 +200,8 @@ struct Shell: View {
     ) {
       if m.sheet == "settings" {
         SettingsPane()
+      } else if m.sheet == "guide" {
+        GuideSheet()
       } else {
         InstrumentForm(edit: m.sheet == "edit")
       }
@@ -186,43 +222,66 @@ struct Shell: View {
     }
   }
 
-  func nav(_ text: String, _ icon: String, _ active: Bool, _ action: @escaping () -> Void)
-    -> some View
-  {
+  /// Practice data stores its stocks in a group named after the data set itself.
+  func groupTitle(_ g: String) -> String {
+    m.practice && g == "历史案例" ? "案例个股" : (g.isEmpty ? "未分组" : g)
+  }
+
+  func nav(
+    _ text: String, _ icon: String, _ active: Bool, count: Int? = nil, indent: Bool = false,
+    _ action: @escaping () -> Void
+  ) -> some View {
     Button(action: action) {
       HStack {
         Image(systemName: icon).frame(width: 19)
         Text(text)
         Spacer()
-      }.padding(.horizontal, 9).padding(.vertical, 7).contentShape(Rectangle())
+        if let count { Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+      }.padding(.leading, indent ? 25 : 9).padding(.trailing, 9).padding(.vertical, 7).contentShape(Rectangle())
     }.buttonStyle(.plain).background(
       active ? m.accent.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6)
-    ).foregroundStyle(active ? m.accent : .primary)
+    ).hoverHighlight(radius: 6, strength: active ? 0.03 : 0.05)
+    .foregroundStyle(active ? m.accent : .primary)
   }
 }
 
+/// App mark: three harmonics (1×, 2×, 3×) woven on one centre line as tapered ribbons,
+/// as in scripts/icon.swift style "ribbon". Colours from [ui] icon_colors.
 struct Brand: View {
   @EnvironmentObject var m: Model
   var body: some View {
+    let hex = m.home["ui"]["icon_colors"].array.map(\.string)
+    let colors = (hex.count == 4 ? hex : ["#FFFFFF", "#E39A0B", "#10A08E", "#E2506B"]).map { Color(hex: $0) }
     Canvas { c, s in
       let r = CGRect(origin: .zero, size: s)
-      c.fill(
-        Path(roundedRect: r, cornerRadius: s.width * 0.24),
-        with: .color(m.accent))
-      for j in 0..<3 {
-        var p = Path()
-        for n in 0...48 {
-          let x = Double(n) / 48
-          let v = sin(x * 6.8 + Double(j) * 0.6) * 0.11
-          let pt = CGPoint(
-            x: s.width * (0.14 + x * 0.72), y: s.height * (0.32 + Double(j) * 0.15 + v))
-          if n == 0 {
-            p.move(to: pt)
-          } else {
-            p.addLine(to: pt)
-          }
+      let tile = Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: s.width * 0.23)
+      c.fill(tile, with: .color(colors[0]))
+      c.stroke(tile, with: .color(.black.opacity(0.12)), lineWidth: 1)
+      // Icon drawing space is 512 with the tile at 32…480 and y pointing up.
+      func pt(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: (x - 32) / 448 * s.width, y: (1 - (y - 32) / 448) * s.height)
+      }
+      let x0 = 58.0, w = 396.0, mid = 256.0
+      let freqs: [Double] = [1, 2, 3]
+      let amps: [Double] = [132, 95, 64]
+      let widths: [Double] = [47, 37, 29]
+      for j in [2, 1, 0] {
+        var upper = [CGPoint](), lower = [CGPoint]()
+        for i in 0...90 {
+          let x: Double = Double(i) / 90
+          let e: Double = pow(sin(Double.pi * x), 1.25)
+          let phase: Double = x * 2 * Double.pi * freqs[j]
+          let y: Double = sin(phase) * amps[j] * e
+          let half: Double = widths[j] / 2 * pow(e, 0.75)
+          let dy: Double = cos(phase) * amps[j] * e * 2 * Double.pi * freqs[j] / w
+          let len: Double = sqrt(1 + dy * dy)
+          upper.append(pt(x0 + x * w - half * dy / len, mid + y + half / len))
+          lower.append(pt(x0 + x * w + half * dy / len, mid + y - half / len))
         }
-        c.stroke(p, with: .color(.white.opacity(1 - Double(j) * 0.17)), lineWidth: s.width * 0.047)
+        var ribbon = Path()
+        ribbon.addLines(upper + lower.reversed())
+        ribbon.closeSubpath()
+        c.fill(ribbon, with: .color(colors[j + 1].opacity(0.92)))
       }
     }
   }
@@ -283,249 +342,6 @@ struct Spark: View {
       }
       ctx.stroke(p, with: .color(tint), lineWidth: 1.6)
     }.accessibilityHidden(true)
-  }
-}
-
-struct HomeView: View {
-  @EnvironmentObject var m: Model
-  @ViewState var order = 11
-  @ViewState var asc = true
-  let headers = [
-    "标的", "分组", "收盘 / 涨跌", "阶段（周）", "模板", "MRS", "距年内高点", "财报锚偏离", "缠论 · 日", "缠论 · 周", "近期事件",
-    "数据状态",
-  ]
-  let widths: [CGFloat] = [150, 62, 106, 120, 71, 65, 85, 90, 140, 140, 165, 115]
-  func eventRank(_ row: J) -> Int {
-    let tones = row["events"].array.map { $0["tone"].string }
-    return tones.contains("negative")
-      ? 0 : tones.contains("caution") ? 1 : tones.contains("positive") ? 2 : tones.isEmpty ? 4 : 3
-  }
-
-  func metric(_ row: J, _ method: String, _ key: String) -> Double? {
-    row.card(method)["metrics"].array.first { $0["key"].string == key }?["value"].number
-  }
-
-  func field(_ r: J, _ col: Int) -> String {
-    switch col {
-    case 0: return r["name"].string
-    case 1: return r["group_name"].string
-    case 2: return r.numberText("close")
-    case 3:
-      let s = r.card("stage")
-      return s["status"].text("label")
-        + (metric(r, "stage", "weeks").map { " · \(Int($0))周" } ?? "")
-    case 4: return r.card("trend_template")["status"].text("label")
-    case 5, 6, 7:
-      let n =
-        col == 5
-        ? metric(r, "stage", "mrs")
-        : col == 6 ? metric(r, "trend_template", "high_gap") : metric(r, "avwap", "earn_pct")
-      return n.map { String(format: "%.2f", $0) + (col == 5 ? "" : "%") } ?? "—"
-    case 8, 9:
-      let c = r.card(col == 8 ? "chan_d" : "chan_w")
-      return c["status"].text("label")
-        + (c["headline"].string.components(separatedBy: " · ").last.map { " · " + $0 } ?? "")
-    case 10: return r["events"].array.first?.text("label") ?? "—"
-    default: return r.text("status", "待更新")
-    }
-  }
-
-  var visible: [J] {
-    m.rows.filter { row in
-      row["archived"].flag == m.archive && (m.group.isEmpty || row["group_name"].string == m.group)
-        && (m.search.isEmpty
-          || (row["name"].string + row["id"].string).localizedCaseInsensitiveContains(m.search))
-    }
-    .sorted { a, b in
-      let ra = eventRank(a)
-      let rb = eventRank(b)
-      if ra != rb {
-        return ra < rb
-      }
-      func numeric(_ r: J) -> Double? {
-        switch order {
-        case 2: return r["close"].number
-        case 4: return metric(r, "trend_template", "score")
-        case 5: return metric(r, "stage", "mrs")
-        case 6: return metric(r, "trend_template", "high_gap")
-        case 7: return metric(r, "avwap", "earn_pct")
-        default: return nil
-        }
-      }
-      if [2, 4, 5, 6, 7].contains(order) {
-        let lhs = numeric(a)
-        let rhs = numeric(b)
-        if lhs != rhs {
-          guard let lhs else { return false }
-          guard let rhs else { return true }
-          return asc ? lhs < rhs : lhs > rhs
-        }
-      }
-      func key(_ r: J) -> String {
-        field(r, order)
-      }
-      return asc
-        ? key(a).localizedStandardCompare(key(b)) == .orderedAscending
-        : key(b).localizedStandardCompare(key(a)) == .orderedAscending
-    }
-  }
-
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 21) {
-        HStack {
-          VStack(alignment: .leading, spacing: 5) {
-            Text(m.archive ? "归档资产" : m.group.isEmpty ? "资产观察" : m.group).font(
-              .system(size: 29, weight: .semibold))
-            Text(
-              m.practice
-                ? "行情按各市场收盘日更新，可在方法页逐日回放。"
-                : "\(m.rows.filter { !$0["archived"].flag && $0["market"].string != "IDX" }.count) 只自选资产   ·   \(m.rows.filter { !$0["archived"].flag && $0["market"].string == "IDX" }.count) 个指数"
-            ).foregroundStyle(.secondary)
-          }
-          Spacer()
-          Group {
-            Button {
-              Task { await m.updateAll() }
-            } label: {
-              Label("全部更新", systemImage: "arrow.clockwise")
-            }.disabled(!m.progress.isEmpty || m.home["readonly"].flag)
-          }
-          if !m.practice {
-            Button {
-              m.editRow = J()
-              m.sheet = "add"
-            } label: {
-              Label("添加资产", systemImage: "plus")
-            }.buttonStyle(.borderedProminent).disabled(m.home["readonly"].flag)
-          }
-        }
-        if !m.archive {
-          VStack(alignment: .leading, spacing: 9) {
-            Text("市场环境").font(.headline)
-            HStack(spacing: 11) {
-              ForEach(m.home["benchmarks"].array.map(\.string), id: \.self) { id in
-                let row = m.rows.first { $0["id"].string == id } ?? J()
-                Button {
-                  Task { await m.open(id) }
-                } label: {
-                  VStack(alignment: .leading, spacing: 11) {
-                    HStack {
-                      Text(row.text("name", id)).font(.headline)
-                      Spacer()
-                      Text(row["code"].string).font(.caption.monospaced()).foregroundStyle(
-                        .secondary)
-                    }
-                    HStack(alignment: .bottom) {
-                      Text(row.numberText("close")).font(
-                        .system(size: 23, weight: .medium, design: .rounded)
-                      ).monospacedDigit()
-                      Spacer()
-                      Spark(values: row["spark"].array.compactMap(\.number), tint: m.accent).frame(
-                        width: 66, height: 24)
-                    }
-                    HStack {
-                      Badge(state: row.card("stage")["status"])
-                      Spacer()
-                      Text(row.text("last", "尚无行情")).font(.caption).foregroundStyle(.secondary)
-                    }
-                  }.panel()
-                }.buttonStyle(.plain)
-              }
-            }
-          }
-        }
-        HStack {
-          Text(m.archive ? "已归档" : "资产列表").font(.headline)
-          Text("\(visible.count)").foregroundStyle(.secondary)
-          Spacer()
-          HStack {
-            Image(systemName: "magnifyingglass")
-            TextField("搜索名称或代码", text: $m.search).textFieldStyle(.plain)
-          }.foregroundStyle(.secondary).padding(6).frame(width: 190).background(
-            .primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
-        }
-        ScrollView(.horizontal) {
-          VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-              ForEach(headers.indices, id: \.self) { n in
-                Button {
-                  if order == n {
-                    asc.toggle()
-                  } else {
-                    order = n
-                    asc = true
-                  }
-                } label: {
-                  HStack(spacing: 3) {
-                    Text(headers[n])
-                    if order == n {
-                      Image(systemName: asc ? "chevron.up" : "chevron.down").font(.caption2)
-                    }
-                  }.frame(width: widths[n], alignment: .leading)
-                }.buttonStyle(.plain)
-              }
-            }.font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(11).background(
-              .primary.opacity(0.04))
-            ForEach(visible, id: \.selfID) { r in
-              let rank = eventRank(r)
-              HStack(spacing: 0) {
-                ForEach(headers.indices, id: \.self) { n in
-                  VStack(alignment: .leading, spacing: 3) {
-                    Text(field(r, n)).lineLimit(1)
-                    if n == 0 || n == 2 || n == 11 {
-                      Text(
-                        n == 0
-                          ? r["id"].string
-                          : n == 11 ? r.text("primary_source", "—") : r.numberText("change") + "%"
-                      ).font(.caption.monospacedDigit()).foregroundStyle(
-                        n == 2 && r["change"].number != nil
-                          ? m.color((r["change"].number ?? 0) >= 0 ? "up_color" : "down_color")
-                          : .secondary)
-                    }
-                  }
-                  .frame(width: widths[n], alignment: .leading).help(field(r, n))
-                }
-              }.font(.callout.monospacedDigit()).padding(.horizontal, 11).frame(height: 52)
-                .background(
-                  rank < 2
-                    ? m.color("caution").opacity(0.09)
-                    : rank == 2 ? m.color("positive").opacity(0.07) : .clear
-                )
-                .contentShape(Rectangle()).onTapGesture {
-                  if !m.archive {
-                    Task { await m.open(r["id"].string) }
-                  }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(r["name"].string + " " + r.selfID)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction {
-                  if !m.archive {
-                    Task { await m.open(r.selfID) }
-                  }
-                }
-                .contextMenu { RowMenu(row: r) }
-              Divider()
-            }
-          }
-        }.background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-        if visible.isEmpty {
-          ContentUnavailableView("没有匹配的资产", systemImage: "tray", description: Text("可以更改分组或搜索条件。"))
-        }
-        if !m.practice, !m.archive, m.rows.allSatisfy({ $0["market"].string == "IDX" }) {
-          HStack(spacing: 15) {
-            Image(systemName: "book.pages").font(.title).foregroundStyle(m.accent)
-            VStack(alignment: .leading, spacing: 4) {
-              Text("从一段真实行情开始").font(.headline)
-              Text("用英伟达、腾讯或贵州茅台的历史数据，练习阶段判断和逐根回放。").foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("打开历史案例") { Task { await m.start(practice: true) } }
-          }.panel()
-        }
-      }.padding(25)
-    }
   }
 }
 

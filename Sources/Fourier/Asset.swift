@@ -1,206 +1,14 @@
 import SwiftUI
 
-struct AssetView: View {
-  @EnvironmentObject var m: Model
-  @ViewState var chart = J()
-  @ViewState var quote = J()
-  @ViewState var quoteLoading = false
-  @ViewState var quoteError = ""
-  @ViewState var tf = "D"
-  @ViewState var adjust = "qfq"
-  var body: some View {
-    let r = m.overview
-    let inst = r["instrument"]
-    GeometryReader { window in
-    ScrollView {
-      VStack(alignment: .leading, spacing: 17) {
-        HStack(alignment: .center) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(inst.text("name", m.id)).font(.largeTitle.weight(.semibold))
-            Text(m.id + "   ·   " + inst.text("currency") + "   ·   " + inst.text("group_name"))
-              .font(.callout.monospaced()).foregroundStyle(.secondary)
-          }
-          Spacer()
-          VStack(alignment: .trailing) {
-            Text(r.numberText("close")).font(.system(size: 30, weight: .medium, design: .rounded))
-            Text(r.numberText("change") + "%").foregroundStyle(
-              m.color((r["change"].number ?? 0) >= 0 ? "up_color" : "down_color"))
-          }.monospacedDigit()
-          if !m.home["readonly"].flag {
-            Button {
-              Task { await m.synchronize(m.id, withBenchmark: true) }
-            } label: {
-              Label("更新", systemImage: "arrow.clockwise")
-            }.disabled(m.busy.contains(m.id))
-          }
-          Menu {
-            RowMenu(row: inst)
-          } label: {
-            Image(systemName: "ellipsis.circle")
-          }.menuStyle(.borderlessButton).fixedSize()
-        }
-        HStack {
-          Text("日线截至 " + r.text("last", "尚无行情"))
-          Text(inst.text("primary_source", "待取数"))
-          Text(m.rows.first(where: { $0.selfID == m.id })?.text("status", "待更新") ?? "待更新")
-          Spacer()
-          if !m.home["readonly"].flag {
-            Button(quoteLoading ? "读取报价…" : "Wind 即时报价") {
-              let target = m.id
-              quoteLoading = true
-              quoteError = ""
-              Task {
-                defer { quoteLoading = false }
-                do { quote = try await m.call("wind_quote", ["id": target]) }
-                catch { quoteError = error.localizedDescription }
-              }
-            }.disabled(quoteLoading)
-          }
-          if r["partial"].flag {
-            Text("本周未完成")
-          }
-        }.foregroundStyle(.secondary).font(.caption)
-        if quote["price"].number != nil {
-          HStack {
-            Text("Wind WSQ").bold()
-            Text("最新价 " + quote.numberText("price"))
-            Text("昨收 " + quote.numberText("previous"))
-            Text(quote["time"].string)
-          }.font(.callout.monospacedDigit()).textSelection(.enabled)
-        }
-        if !quoteError.isEmpty { Text(quoteError).font(.caption).textSelection(.enabled) }
-        if !r["state"]["message"].string.isEmpty {
-          Text(r["state"]["message"].string).font(.caption).textSelection(.enabled)
-        }
-        Button {
-          m.drill("environment")
-        } label: {
-          HStack {
-            Image(systemName: "globe")
-            Text("基准环境").bold()
-            Text(inst.text("bench_id"))
-            Badge(state: r["environment"].card("stage")["status"])
-            Text(r["environment"].card("trend_template")["status"].stringLabel)
-            Spacer()
-            Image(systemName: "chevron.right")
-          }.font(.callout).padding(11).background(
-            m.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
-        }.buttonStyle(.plain)
-        VStack(alignment: .leading, spacing: 11) {
-          MethodStrip()
-          HStack {
-            Text("价格与成交量").font(.headline)
-            Spacer()
-            Picker("周期", selection: $tf) {
-              Text("日线").tag("D")
-              Text("周线").tag("W")
-            }.labelsHidden().pickerStyle(.segmented).frame(width: 100)
-            Picker("价格", selection: $adjust) {
-              Text("前复权").tag("qfq")
-              Text("不复权").tag("raw")
-            }.labelsHidden().frame(width: 100)
-          }
-          PriceChart(
-            all: chart["bars"].array.map(Candle.init), layers: chart["layers"].array, count: 126,
-            focus: "", highlights: [], seriesKey: tf + adjust
-          ).frame(height: max(230, window.size.height * 0.42))
-        }.panel()
-        LazyVGrid(
-          columns: [GridItem(.adaptive(minimum: 245), spacing: 12)], alignment: .leading,
-          spacing: 12
-        ) {
-          ForEach(methods, id: \.self) { k in
-            let card = r.card(k)
-            Button {
-              m.drill(k)
-            } label: {
-              VStack(alignment: .leading, spacing: 9) {
-                HStack {
-                  Image(systemName: icons[k] ?? "").foregroundStyle(m.accent)
-                  Text(titles[k] ?? k).font(.headline)
-                  Spacer()
-                  Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-                }
-                Badge(state: card["status"])
-                Text(card.text("headline", "等待已收盘行情")).font(.callout).lineLimit(3).frame(
-                  maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 9) {
-                  ForEach(card["metrics"].array.prefix(3), id: \.metricKey) { v in
-                    VStack(alignment: .leading) {
-                      Text(v["label"].string).font(.caption2).foregroundStyle(.secondary).lineLimit(
-                        1)
-                      Text(v.numberText("value") + v["unit"].string).font(
-                        .caption.monospacedDigit())
-                    }
-                  }
-                }
-                if let e = card["events"].array.first {
-                  Text(e["label"].string).font(.caption).foregroundStyle(m.color(e["tone"].string))
-                }
-                if card["status"]["tone"].string == "positive",
-                  r["environment"].card("stage")["status"]["code"].string == "stage4"
-                {
-                  Text("基准处于下跌阶段").font(.caption).foregroundStyle(m.color("caution"))
-                }
-                Spacer(minLength: 0)
-              }.frame(minHeight: 132, alignment: .topLeading).panel()
-            }.buttonStyle(.plain)
-          }
-        }
-      }.padding(24)
-    }
-    }
-    .task(id: m.id + tf + adjust + r.text("last", "") + String(inst["revision"].number ?? 0)) {
-      do {
-        let result = try await m.call("chart", ["id": m.id, "tf": tf, "adj": adjust])
-        if !Task.isCancelled {
-          chart = result
-        }
-      } catch {
-        if !Task.isCancelled {
-          m.alert = error.localizedDescription
-        }
-      }
-    }
-  }
-}
-
-extension J {
-  var metricKey: String {
-    self["key"].string
-  }
-  var stringLabel: String {
-    self["label"].string
-  }
-  var layerID: String {
-    self["id"].string
-  }
-  var uniqueInt: Int {
-    Int(self["id"].number ?? 0)
-  }
-}
-struct MetricList: View {
-  let metrics: [J]
-  var body: some View {
-    VStack(spacing: 0) {
-      ForEach(metrics, id: \.metricKey) { v in
-        HStack {
-          Text(v["label"].string).foregroundStyle(.secondary)
-          Spacer()
-          Text(v.numberText("value") + v["unit"].string).monospacedDigit()
-        }.padding(.vertical, 7)
-        Divider()
-      }
-    }
-  }
-}
-
-struct MethodView: View {
+/// One page per asset: chart on the left, scenario summary, methods and details on the right.
+struct Workbench: View {
   @EnvironmentObject var m: Model
   @ViewState var result = J()
   @ViewState var baseline = J()
-  @ViewState var tf = "D"
-  @ViewState var period = 252
+  @AppStorage("FourierTimeframe") var tf = "D"
+  @AppStorage("FourierRange") var period = 252
+  @AppStorage("FourierLogScale") var logScale = false
+  @ViewState var window: DateWindow?
   @ViewState var tab = "结论"
   @ViewState var focusRevision = 0
   @ViewState var asof = ""
@@ -209,6 +17,8 @@ struct MethodView: View {
   @ViewState var shown = Set<String>()
   @ViewState var highlight = Set<String>()
   @ViewState var dates = [String]()
+  @ViewState var dailyDates = [String]()
+  @ViewState var weeklyDates = [String]()
   @ViewState var anchorMode = false
   @ViewState var showReplay = false
   @ViewState var pickDate = Date()
@@ -222,22 +32,36 @@ struct MethodView: View {
   @ViewState var calendarShown = false
   @ViewState var previousDate = ""
   @ViewState var previousPoints: [Any] = []
+  @ViewState var quote = J()
+  @ViewState var quoteLoading = false
+  @ViewState var quoteError = ""
+  @AppStorage("FourierScenario") var scenario = "entry"
+  @AppStorage("FourierShowLevels") var showLevels = true
+  @AppStorage("FourierTipWorkbench") var tipDismissed = false
+  @AppStorage("FourierSideWidth") var sideWidth = 330.0
   let tabs = ["结论", "规则核对", "事件", "方法说明", "笔记"]
+
+  var currentMethod: String { m.method }
+
   var loadKey: String {
     [
       m.id, m.selectedMethods.joined(separator: ","), tf, asof, String(revision), String(sandKey),
-      String(m.overview["instrument"]["revision"].number ?? 0),
+      String(m.overview["instrument"]["revision"].number ?? 0), m.overview.text("last", ""),
     ].joined(separator: "|")
-  }
-
-  @ViewState var dailyDates = [String]()
-  @ViewState var weeklyDates = [String]()
-  var currentMethod: String {
-    m.method
   }
 
   var allLayers: [J] {
     result["method"].string == currentMethod ? result["layers"].array : []
+  }
+
+  /// Replay results carry their own scenario summary; otherwise use the latest close.
+  var playbook: J {
+    let own = result["playbook"]
+    return own.empty ? m.overview["playbook"] : own
+  }
+
+  var activeScenario: J? {
+    playbook["scenarios"].array.first { $0["key"].string == scenario }
   }
 
   func enabled(_ l: J) -> Bool {
@@ -248,11 +72,7 @@ struct MethodView: View {
   func toggle(_ l: J) {
     let id = l.layerID
     if l["style"]["hidden"].flag {
-      if shown.contains(id) {
-        shown.remove(id)
-      } else {
-        shown.insert(id)
-      }
+      if shown.contains(id) { shown.remove(id) } else { shown.insert(id) }
     } else if hidden.contains(id) {
       hidden.remove(id)
     } else {
@@ -260,218 +80,349 @@ struct MethodView: View {
     }
   }
 
+  /// Scenario reference prices drawn as labelled horizontal lines.
+  var scenarioLayers: [J] {
+    guard showLevels, let sc = activeScenario, currentMethod != "environment" else { return [] }
+    return sc["levels"].array.compactMap { l in
+      guard let price = l["price"].number else { return nil }
+      let tag = l["label"].string + " " + price.formatted(.number.precision(.fractionLength(2)))
+      return J([
+        "id": "pb_" + l["role"].string, "type": "hline", "label": l["label"].string, "pane": "main",
+        "data": [["value": price]],
+        "style": ["hex": m.home["ui"][roleTone(l["role"].string)].string, "tag": tag, "noscale": true, "width": 1.1],
+      ] as [String: Any])
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      MethodStrip()
-      HStack {
-        VStack(alignment: .leading, spacing: 5) {
-          Text(titles[currentMethod] ?? "").font(.system(size: 27, weight: .semibold))
-          Text(
-            m.id + "   ·   " + result.text("as_of", "等待行情")
-              + (result["partial"].flag && tf == "W" ? "   ·   本周未完成" : "")
-          ).font(.caption.monospaced()).foregroundStyle(.secondary)
+      header
+      HStack(spacing: 0) {
+        chartPanel.frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
+        SplitHandle(width: $sideWidth, range: 290...480)
+        sidePanel.frame(width: sideWidth).frame(maxHeight: .infinity)
+      }
+    }
+    .padding(.horizontal, 20).padding(.vertical, 14)
+    .onChange(of: m.method) {
+      anchorMode = false
+      highlight = []
+      hidden = []
+      shown = []
+      sandbox = [:]
+      previousDate = ""
+      previousPoints = []
+      tab = "结论"
+    }
+    .onChange(of: m.replayTick) { replayCommand(m.replayDelta) }
+    .task(id: loadKey) { await reload() }
+    .sheet(
+      isPresented: Binding(get: { !form.isEmpty }, set: { if !$0 { form = "" } })
+    ) {
+      if form == "sandbox" {
+        SandboxForm(
+          method: m.method, parameters: baseline["params"].object, custom: sandbox,
+          anchors: result["anchors"].array
+        ) { params in
+          sandbox = params
+          sandKey += 1
+          form = ""
+        }
+      } else if form == "anchors" {
+        anchorList
+      } else {
+        EntryForm(kind: form, method: currentMethod, asset: m.id, day: chosen, row: record) {
+          revision += 1
+          form = ""
+        }
+      }
+    }
+  }
+
+  // MARK: Header
+
+  var header: some View {
+    let r = m.overview
+    let inst = r["instrument"]
+    return VStack(alignment: .leading, spacing: 4) {
+      HStack(alignment: .firstTextBaseline, spacing: 12) {
+        Text(inst.text("name", m.id)).font(.title.weight(.semibold))
+        Text(m.id + "  ·  " + inst.text("currency") + "  ·  " + inst.text("group_name"))
+          .font(.callout.monospaced()).foregroundStyle(.secondary)
+        Spacer()
+        Text(r.numberText("close")).font(.system(size: 24, weight: .medium, design: .rounded))
+          .monospacedDigit()
+        Text(r.numberText("change") + "%").monospacedDigit().foregroundStyle(
+          m.color((r["change"].number ?? 0) >= 0 ? "up_color" : "down_color"))
+        if !m.home["readonly"].flag {
+          Button {
+            Task { await m.synchronize(m.id, withBenchmark: true) }
+          } label: {
+            Label("更新", systemImage: "arrow.clockwise")
+          }.disabled(m.busy.contains(m.id)).help("增量更新本资产与基准")
+        }
+        Menu {
+          if !m.home["readonly"].flag {
+            Button(quoteLoading ? "正在读取 Wind 报价…" : "Wind 即时报价") { loadQuote() }.disabled(quoteLoading)
+            Divider()
+          }
+          RowMenu(row: inst)
+        } label: {
+          Image(systemName: "ellipsis.circle")
+        }.menuStyle(.borderlessButton).fixedSize().help("数据维护与资产资料")
+      }
+      HStack(spacing: 10) {
+        Text("日线截至 " + r.text("last", "尚无行情"))
+        Text(inst.text("primary_source", "待取数"))
+        Text(m.rows.first(where: { $0.selfID == m.id })?.text("status", "待更新") ?? "待更新")
+        if r["partial"].flag { Text("本周未完成") }
+        if !r["state"]["message"].string.isEmpty {
+          Text(r["state"]["message"].string).lineLimit(1).help(r["state"]["message"].string)
+        }
+        if quote["price"].number != nil {
+          Text("Wind 最新价 " + quote.numberText("price") + " · 昨收 " + quote.numberText("previous") + " · "
+            + quote["time"].string).monospacedDigit()
+          Button { quote = J() } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain)
+        }
+        if !quoteError.isEmpty { Text(quoteError).lineLimit(1).help(quoteError) }
+      }.font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+    }
+  }
+
+  func loadQuote() {
+    let target = m.id
+    quoteLoading = true
+    quoteError = ""
+    Task {
+      defer { quoteLoading = false }
+      do { quote = try await m.call("wind_quote", ["id": target]) } catch {
+        quoteError = error.localizedDescription
+      }
+    }
+  }
+
+  // MARK: Chart
+
+  var chartPanel: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      MethodStrip(card: card)
+      Divider()
+      HStack(spacing: 10) {
+        TagPicker(options: [("日", "D"), ("周", "W")], selection: $tf, tint: tint)
+        TagPicker(
+          options: Array(
+            zip(["6M", "1Y", "3Y", "5Y", "全部"], m.home["ui"]["ranges"].array.compactMap { $0.number.map(Int.init) })),
+          selection: $period, tint: tint)
+        Button("对数") { logScale.toggle() }
+          .buttonStyle(TagButtonStyle(tint: tint, filled: logScale, raised: true))
+          .help("价格轴改用对数刻度：同样的涨跌幅在图上高度相同，适合观察多年走势。只改变显示，不影响任何计算。")
+        layerMenu
+        if m.method == "avwap" {
+          Button("点选锚点") { anchorMode.toggle() }
+            .buttonStyle(TagButtonStyle(tint: tint, filled: anchorMode, raised: true)).help("开启后点击一根 K 线设为自定义锚点")
+          Button("锚点与财报日…") { form = "anchors" }.buttonStyle(TagButtonStyle(tint: tint))
         }
         Spacer()
-        if working {
-          ProgressView().controlSize(.small)
-        }
+        if working { ProgressView().controlSize(.small) }
         Button {
-          showReplay.toggle()
-          if !showReplay {
-            asof = ""
-            focus = ""
-            previousDate = ""
-          }
+          setReplay(!showReplay)
         } label: {
-          Label("历史回放", systemImage: "backward.end")
-        }.disabled(dates.isEmpty)
+          Label("回放", systemImage: "clock.arrow.circlepath")
+        }.buttonStyle(TagButtonStyle(tint: m.color("replay"), filled: showReplay))
+          .disabled(dates.isEmpty).help("逐根回放历史 K 线（⌥R；⌥← / ⌥→ 逐根）")
         if ["stage", "trend_template", "avwap", "volume_profile"].contains(m.method) {
           Button {
             form = "sandbox"
           } label: {
-            Label("参数沙盒", systemImage: "slider.horizontal.3")
-          }
+            Label("参数", systemImage: "slider.horizontal.3")
+          }.buttonStyle(TagButtonStyle(tint: tint)).help("用临时参数重算并与默认结果对照")
         }
       }
-      if showReplay {
-        HStack {
-          Image(systemName: "clock.arrow.circlepath")
-          Text("回放日期")
-          Button(asof.isEmpty ? result.text("as_of") : asof) { calendarShown.toggle() }.popover(
-            isPresented: $calendarShown
-          ) {
-            VStack {
-              DatePicker("日期", selection: $pickDate, displayedComponents: .date).datePickerStyle(
-                .graphical)
-              Button("定位到此日") {
-                let day = dayString(pickDate)
-                if let date = dates.last(where: { $0 <= day }) {
-                  asof = date
-                } else {
-                  asof = dates.first ?? ""
-                }
-                focus = ""
-                calendarShown = false
-              }
-            }.padding()
+      if showReplay { replayBar }
+      PriceChart(
+        all: result["bars"].array.map(Candle.init),
+        layers: allLayers.filter(enabled) + scenarioLayers,
+        count: tf == "W" && period > 0 ? max(1, period / 5) : period, focus: focus,
+        highlights: highlight, focusRevision: focusRevision, seriesKey: tf, rangeID: period, logScale: logScale,
+        window: $window,
+        onPick: { date in
+          if anchorMode, m.method == "avwap" {
+            chosen = date
+            record = J()
+            form = "anchor"
           }
-          Button {
-            step(-1)
-          } label: {
-            Image(systemName: "backward.frame")
-          }.help("上一根 K 线")
-          Button {
-            step(1)
-          } label: {
-            Image(systemName: "forward.frame")
-          }.help("下一根 K 线")
-          Spacer()
-          Button("回到最新") {
-            asof = ""
-            focus = ""
-            previousDate = ""
+        })
+      legend
+    }.panel()
+  }
+
+  /// Tint for chart tools and detail tabs; their selected state is drawn as a raised white tab.
+  var tint: Color { m.control }
+
+  var layerMenu: some View {
+    Menu {
+      Toggle("场景参照价位", isOn: $showLevels)
+      Divider()
+      if currentMethod == "levels" {
+        Menu("按来源切换") {
+          ForEach(
+            methods.filter { method in
+              allLayers.contains { $0["sources"].array.map(\.string).contains(method) }
+            }, id: \.self
+          ) { source in
+            let related = allLayers.filter { $0["sources"].array.map(\.string).contains(source) }
+            Toggle(
+              titles[source] ?? source,
+              isOn: Binding(
+                get: { related.allSatisfy(enabled) },
+                set: { on in for item in related where enabled(item) != on { toggle(item) } }))
           }
-        }.padding(8).background(m.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+        }
+        Divider()
       }
-      HSplitView {
-        VStack(alignment: .leading, spacing: 12) {
-          HStack {
-            Picker("周期", selection: $tf) {
-              Text("日").tag("D")
-              Text("周").tag("W")
-            }.labelsHidden().pickerStyle(.segmented).frame(width: 70)
-            Picker("范围", selection: $period) {
-              ForEach(
-                Array(
-                  zip(
-                    ["6M", "1Y", "3Y", "5Y", "全部"],
-                    m.home["ui"]["ranges"].array.compactMap { $0.number.map(Int.init) })), id: \.0
-              ) { s, n in Text(s).tag(n) }
-            }.labelsHidden().frame(width: 78)
-            Menu("图层") {
-              if currentMethod == "levels" {
-                Menu("按来源切换") {
-                  ForEach(
-                    methods.filter { method in
-                      allLayers.contains { $0["sources"].array.map(\.string).contains(method) }
-                    }, id: \.self
-                  ) { source in
-                    let related = allLayers.filter {
-                      $0["sources"].array.map(\.string).contains(source)
-                    }
-                    Toggle(
-                      titles[source] ?? source,
-                      isOn: Binding(
-                        get: { related.allSatisfy(enabled) },
-                        set: { on in
-                          for item in related where enabled(item) != on { toggle(item) }
-                        }))
-                  }
-                }
-                Divider()
-              }
-              ForEach(allLayers, id: \.layerID) { l in
-                Toggle(l.text("label"), isOn: Binding(get: { enabled(l) }, set: { _ in toggle(l) }))
-              }
-            }.fixedSize()
-            Spacer()
-          }
-          if m.method == "avwap" {
-            HStack {
-              Toggle("点选锚点", isOn: $anchorMode).toggleStyle(.button)
-              Button("锚点与财报日…") { form = "anchors" }
-            }.font(.caption)
-          }
-          PriceChart(
-            all: result["bars"].array.map(Candle.init), layers: allLayers.filter(enabled),
-            count: tf == "W" && period > 0 ? max(1, period / 5) : period, focus: focus,
-            highlights: highlight, focusRevision: focusRevision, seriesKey: tf,
-            onPick: {
-              date in
-              if anchorMode, m.method == "avwap" {
-                chosen = date
-                record = J()
-                form = "anchor"
-              }
-            })
-          if !allLayers.isEmpty {
-            ScrollView(.horizontal) {
-              HStack(spacing: 10) {
-                ForEach(Array(allLayers.filter(enabled).enumerated()), id: \.element.layerID) {
-                  n, l in
-                  let colors = m.home["ui"]["palette"].array
-                  HStack(spacing: 4) {
-                    Circle().fill(
-                      colors.isEmpty
-                        ? m.accent
-                        : Color(
-                          hex: colors[
-                            Int(l["style"]["colorIndex"].number ?? Double(n)) % colors.count
-                          ].string)
-                    ).frame(width: 6, height: 6)
-                    Text(l["label"].string)
-                  }.font(.caption).foregroundStyle(.secondary)
-                }
-              }
-            }
-          }
-        }.frame(minWidth: 345, maxWidth: .infinity, maxHeight: .infinity).panel()
-        VStack(alignment: .leading, spacing: 12) {
-          Picker("面板", selection: $tab) {
-            ForEach(tabs, id: \.self) { k in Text(["规则核对": "规则", "方法说明": "说明"][k] ?? k).tag(k) }
-          }.labelsHidden().pickerStyle(.segmented)
-          ScrollView {
-            VStack(alignment: .leading, spacing: 13) {
-              if result["method"].string == currentMethod { side }
-              else { ProgressView().controlSize(.small) }
-            }.frame(
-              maxWidth: .infinity, alignment: .leading)
-          }.textSelection(.enabled)
-        }.padding(.leading, 10).frame(
-          minWidth: 230, idealWidth: 295, maxWidth: 390, maxHeight: .infinity,
-          alignment: .topLeading)
+      ForEach(allLayers, id: \.layerID) { l in
+        Toggle(l.text("label"), isOn: Binding(get: { enabled(l) }, set: { _ in toggle(l) }))
       }
-    }.padding(20)
-      .onChange(of: m.method) { _, new in
-        anchorMode = false
-        highlight = []
-        hidden = []
-        shown = []
-        sandbox = [:]
-        previousDate = ""
-        previousPoints = []
-        if new == "chan_w" { tf = "W" }
-        if new == "chan_d" { tf = "D" }
-      }
-      .onAppear { tf = ["stage", "chan_w", "environment"].contains(m.method) ? "W" : "D" }
-      .task(id: loadKey) { await reload() }
-      .sheet(
-        isPresented: Binding(
-          get: { !form.isEmpty },
-          set: {
-            if !$0 {
-              form = ""
-            }
-          })
+    } label: {
+      Label("图层", systemImage: "square.3.layers.3d")
+    }
+    .menuStyle(.button).buttonStyle(TagButtonStyle(tint: tint)).menuIndicator(.hidden).fixedSize()
+  }
+
+  var legend: some View {
+    let colors = m.home["ui"]["palette"].array
+    return ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 10) {
+        ForEach(Array(allLayers.filter(enabled).enumerated()), id: \.element.layerID) { n, l in
+          HStack(spacing: 4) {
+            Circle().fill(
+              colors.isEmpty
+                ? m.accent
+                : Color(hex: colors[Int(l["style"]["colorIndex"].number ?? Double(n)) % colors.count].string)
+            ).frame(width: 6, height: 6)
+            Text(l["label"].string)
+          }
+        }
+        if allLayers.filter(enabled).isEmpty, scenarioLayers.isEmpty {
+          Text("此方法没有图层。可从右侧选择其他方法，或用“叠加”把它们的图层画在一起。")
+        }
+      }.font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
+  var replayBar: some View {
+    HStack {
+      Image(systemName: "clock.arrow.circlepath").foregroundStyle(m.color("replay"))
+      Text("回放至")
+      Button(asof.isEmpty ? result.text("as_of") : asof) { calendarShown.toggle() }
+        .buttonStyle(TagButtonStyle(tint: m.control)).popover(
+        isPresented: $calendarShown
       ) {
-        if form == "sandbox" {
-          SandboxForm(
-            method: m.method, parameters: baseline["params"].object, custom: sandbox,
-            anchors: result["anchors"].array
-          ) { params in
-            sandbox = params
-            sandKey += 1
-            form = ""
+        VStack {
+          DatePicker("日期", selection: $pickDate, displayedComponents: .date).datePickerStyle(.graphical)
+          Button("定位到此日") {
+            let day = dayString(pickDate)
+            asof = dates.last(where: { $0 <= day }) ?? dates.first ?? ""
+            focus = ""
+            calendarShown = false
           }
-        } else if form == "anchors" {
-          anchorList
-        } else {
-          EntryForm(kind: form, method: currentMethod, asset: m.id, day: chosen, row: record) {
-            revision += 1
-            form = ""
-          }
-        }
+        }.padding()
       }
+      Button { step(-1) } label: { Image(systemName: "backward.frame") }
+        .buttonStyle(TagButtonStyle(tint: m.control)).help("上一根 K 线（⌥←）")
+      Button { step(1) } label: { Image(systemName: "forward.frame") }
+        .buttonStyle(TagButtonStyle(tint: m.control)).help("下一根 K 线（⌥→）")
+      Text("场景要点按回放日重算").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        .help("右栏场景要点与当前方法按回放日期重算；方法列表中的状态仍为最新收盘。")
+      Spacer()
+      Button("回到最新") { setReplay(false) }.buttonStyle(TagButtonStyle(tint: m.color("replay"), filled: true))
+    }.padding(8).background(m.color("replay").opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+  }
+
+  func setReplay(_ on: Bool) {
+    showReplay = on
+    if !on {
+      asof = ""
+      focus = ""
+      previousDate = ""
+    }
+  }
+
+  func replayCommand(_ delta: Int) {
+    guard !dates.isEmpty else { return }
+    if delta == 0 {
+      setReplay(!showReplay)
+    } else {
+      if !showReplay { showReplay = true }
+      step(delta)
+    }
+  }
+
+  func step(_ shift: Int) {
+    guard !dates.isEmpty else { return }
+    let i = dates.firstIndex(of: asof) ?? (dates.count - 1)
+    asof = dates[min(dates.count - 1, max(0, i + shift))]
+    focus = ""
+  }
+
+  // MARK: Side panel
+
+  var sidePanel: some View {
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if !tipDismissed { tip }
+          ScenarioPanel(
+            playbook: playbook, selection: $scenario, showLevels: $showLevels,
+            replay: !asof.isEmpty,
+            onLevel: { role in
+              highlight = role.map { ["pb_" + $0] } ?? []
+            },
+            onCheck: { method in
+              m.drill(method)
+              withAnimation { proxy.scrollTo("detail", anchor: .top) }
+            })
+          VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+              Image(systemName: icons[currentMethod] ?? "circle").foregroundStyle(m.methodColor(currentMethod))
+              Text(titles[currentMethod] ?? "").font(.headline)
+              if !m.overlays.isEmpty {
+                Text("叠加 " + m.overlays.compactMap { titles[$0] }.joined(separator: "、"))
+                  .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+              }
+            }
+            detail
+          }.id("detail")
+        }.padding(.leading, 2).padding(.trailing, 6).padding(.vertical, 2)
+      }
+    }
+  }
+
+  func card(_ key: String) -> J {
+    key == "environment" ? m.overview["environment"].card("stage") : m.overview.card(key)
+  }
+
+  var tip: some View {
+    HStack(alignment: .top, spacing: 10) {
+      Image(systemName: "lightbulb").foregroundStyle(m.accent)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("怎么用这一页").font(.callout.weight(.semibold))
+        Text("① 先看场景要点：按建仓、加仓、减仓三种情形列出条件和参照价位。\n② 点任一条件，会跳到对应方法并在图上画出依据；鼠标移到价位上，图中对应线会突出显示。\n③ 图表上方的按钮切换方法，悬停可看说明；按钮旁的“叠加”把该方法的图层画到同一张图上。")
+          .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 0)
+      Button { tipDismissed = true } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+        .foregroundStyle(.secondary).help("不再显示（可在“帮助 → 使用说明”查看）")
+    }.padding(10).background(m.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+  }
+
+  var detail: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      TagPicker(options: tabs.map { (["规则核对": "规则", "方法说明": "说明"][$0] ?? $0, $0) }, selection: $tab, tint: tint)
+      VStack(alignment: .leading, spacing: 11) {
+        if result["method"].string == currentMethod { side } else { ProgressView().controlSize(.small) }
+      }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+    }.padding(10).background(.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
   }
 
   @ViewBuilder var side: some View {
@@ -479,6 +430,8 @@ struct MethodView: View {
     case "规则核对":
       if result["checks"].array.isEmpty {
         Text("此方法的依据列于结论与方法说明。").foregroundStyle(.secondary)
+      } else {
+        Text("点击条目，在图上突出相关的线。").font(.caption).foregroundStyle(.secondary)
       }
       ForEach(result["checks"].array, id: \.metricKey) { c in
         Button {
@@ -490,8 +443,9 @@ struct MethodView: View {
             Label(
               c["label"].string,
               systemImage: c["passed"].empty
-                ? "questionmark.circle" : c["passed"].flag ? "checkmark.circle.fill" : "circle"
-            ).font(.headline)
+                ? "questionmark.circle" : c["passed"].flag ? "checkmark.circle.fill" : "xmark.circle"
+            ).font(.callout.weight(.semibold))
+            .foregroundStyle(c["passed"].empty ? Color.secondary : c["passed"].flag ? m.tag("pass") : m.tag("fail"))
             Text(
               (c["passed"].empty ? "资料不足" : c["passed"].flag ? "通过" : "未通过") + "   "
                 + c.text("actual") + "   " + c.text("threshold")
@@ -504,6 +458,8 @@ struct MethodView: View {
     case "事件":
       if result["events"].array.isEmpty {
         Text("当前窗口没有符合规则的事件。").foregroundStyle(.secondary)
+      } else {
+        Text("点击事件，图表移到该日。").font(.caption).foregroundStyle(.secondary)
       }
       ForEach(Array(result["events"].array.enumerated()), id: \.offset) { _, e in
         Button {
@@ -513,15 +469,14 @@ struct MethodView: View {
           VStack(alignment: .leading) {
             Text(e["date"].string).font(.caption.monospaced())
             Text(e["label"].string).bold()
-            Text(e["detail"].string).font(.caption)
-          }.foregroundStyle(m.color(e["tone"].string))
+            if !e["detail"].string.isEmpty { Text(e["detail"].string).font(.caption) }
+          }.foregroundStyle(m.color(e["tone"].string)).frame(maxWidth: .infinity, alignment: .leading)
         }.buttonStyle(.plain)
         Divider()
       }
     case "方法说明":
       ForEach(
-        Array(
-          result["doc"].string.components(separatedBy: "\n").filter { !$0.isEmpty }.enumerated()),
+        Array(result["doc"].string.components(separatedBy: "\n").filter { !$0.isEmpty }.enumerated()),
         id: \.offset
       ) { _, s in
         if s.hasPrefix("## ") {
@@ -537,9 +492,12 @@ struct MethodView: View {
         Button("新建笔记") {
           record = J()
           form = "note"
-        }
-        Button("导出 Markdown") { Task { await exportNotes() } }.disabled(
-          result["entries"].array.isEmpty)
+        }.buttonStyle(TagButtonStyle(tint: tint, filled: true, raised: true))
+        Button("导出 Markdown") { Task { await exportNotes() } }.buttonStyle(TagButtonStyle(tint: tint))
+          .disabled(result["entries"].array.isEmpty)
+      }
+      if result["entries"].array.isEmpty {
+        Text("笔记按资产和方法分别保存，支持 Markdown。").font(.caption).foregroundStyle(.secondary)
       }
       ForEach(result["entries"].array, id: \.uniqueInt) { n in
         VStack(alignment: .leading, spacing: 5) {
@@ -552,29 +510,34 @@ struct MethodView: View {
           Button("编辑") {
             record = n
             form = "note"
-          }.buttonStyle(.link)
+          }.buttonStyle(.plain).foregroundStyle(.secondary)
         }
         Divider()
       }
     default:
-      Badge(state: result["status"])
-      Text(result["headline"].string).font(.headline)
+      HStack {
+        Badge(state: result["status"])
+        Text(result.text("as_of", "")).font(.caption.monospaced()).foregroundStyle(.secondary)
+        if result["partial"].flag && tf == "W" {
+          Text("本周未完成").font(.caption).foregroundStyle(.secondary)
+        }
+      }
+      Text(result["headline"].string).font(.callout.weight(.semibold))
       if !sandbox.isEmpty {
         VStack(alignment: .leading, spacing: 5) {
           Text("参数对照").font(.headline)
           Text("默认　" + baseline["status"].text("label"))
-          Text("沙盒　" + result["status"].text("label"))
+          Text("临时　" + result["status"].text("label"))
           ForEach(result["metrics"].array.prefix(3), id: \.metricKey) { v in
             let base = baseline["metrics"].array.first { $0.metricKey == v.metricKey }
             Text(
-              v["label"].string + "　" + (base?.numberText("value") ?? "—") + " → "
-                + v.numberText("value")
+              v["label"].string + "　" + (base?.numberText("value") ?? "—") + " → " + v.numberText("value")
             ).font(.caption.monospacedDigit())
           }
           Button("恢复默认") {
             sandbox = [:]
             sandKey += 1
-          }
+          }.buttonStyle(TagButtonStyle(tint: tint))
         }.panel()
       }
       MetricList(metrics: result["metrics"].array)
@@ -582,8 +545,7 @@ struct MethodView: View {
         ForEach(Array(result["levels"].array.reversed().enumerated()), id: \.offset) { _, v in
           VStack(alignment: .leading) {
             Text(v["label"].string)
-            Text(v.numberText("price") + "   " + v.numberText("distance") + "%").font(
-              .caption.monospacedDigit())
+            Text(v.numberText("price") + "   " + v.numberText("distance") + "%").font(.caption.monospacedDigit())
             Text(v["source"].string).font(.caption2).foregroundStyle(.secondary)
           }
           Divider()
@@ -619,9 +581,7 @@ struct MethodView: View {
         }
         Section("财报公告") {
           ForEach(result["earnings"].array, id: \.periodKey) { e in
-            Button(
-              e["announce_date"].string + "   " + e["period"].string + "   " + e["timing"].string
-            ) {
+            Button(e["announce_date"].string + "   " + e["period"].string + "   " + e["timing"].string) {
               record = e
               chosen = e["announce_date"].string
               form = "earning"
@@ -632,19 +592,15 @@ struct MethodView: View {
     }.padding(20).frame(width: 440, height: 400)
   }
 
-  func step(_ shift: Int) {
-    let i = dates.firstIndex(of: asof) ?? (dates.count - 1)
-    guard !dates.isEmpty else { return }
-    asof = dates[min(dates.count - 1, max(0, i + shift))]
-    focus = ""
-  }
+  // MARK: Loading
 
   func reload() async {
     let key = loadKey
+    guard !m.id.isEmpty else { return }
     working = true
     do {
       var args: [String: Any] = [
-        "id": m.id, "method": currentMethod, "tf": tf, "as_of": asof, "overlays": Array(m.selectedMethods.dropLast()),
+        "id": m.id, "method": currentMethod, "tf": tf, "as_of": asof, "overlays": m.overlays,
       ]
       if !asof.isEmpty, !previousDate.isEmpty, let i = dates.firstIndex(of: previousDate),
         i + 1 < dates.count, dates[i + 1] == asof
@@ -659,20 +615,14 @@ struct MethodView: View {
         if tf == "W" { weeklyDates = days } else { dailyDates = days }
       }
       let normal = try await m.call("detail", args)
-      if !sandbox.isEmpty {
-        args["params"] = sandbox
-      }
+      if !sandbox.isEmpty { args["params"] = sandbox }
       let value = sandbox.isEmpty ? normal : try await m.call("detail", args)
       guard !Task.isCancelled, key == loadKey else { return }
       baseline = normal
       result = value
       if asof.isEmpty {
         dates = value["bars"].array.map { $0["date"].string }
-        if tf == "W" {
-          weeklyDates = dates
-        } else {
-          dailyDates = dates
-        }
+        if tf == "W" { weeklyDates = dates } else { dailyDates = dates }
         pickDate = parseDay(dates.last ?? "") ?? Date()
       } else if tf == "W", !weeklyDates.isEmpty {
         dates = weeklyDates
@@ -704,8 +654,35 @@ struct MethodView: View {
   }
 }
 
+/// Colour key in [ui] for a scenario price role.
+func roleTone(_ role: String) -> String {
+  switch role {
+  case "breakout", "overhead": return "positive"
+  case "pullback", "support2": return "caution"
+  default: return "negative"
+  }
+}
+
 extension J {
-  var periodKey: String {
-    self["period"].string
+  var metricKey: String { self["key"].string }
+  var stringLabel: String { self["label"].string }
+  var layerID: String { self["id"].string }
+  var uniqueInt: Int { Int(self["id"].number ?? 0) }
+  var periodKey: String { self["period"].string }
+}
+
+struct MetricList: View {
+  let metrics: [J]
+  var body: some View {
+    VStack(spacing: 0) {
+      ForEach(metrics, id: \.metricKey) { v in
+        HStack {
+          Text(v["label"].string).foregroundStyle(.secondary)
+          Spacer()
+          Text(v.numberText("value") + v["unit"].string).monospacedDigit()
+        }.font(.callout).padding(.vertical, 6)
+        Divider()
+      }
+    }
   }
 }

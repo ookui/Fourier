@@ -72,6 +72,13 @@ recent_weekly = 3
 [levels]
 merge_pct = 1.0
 nearby = 2
+[playbook]
+# 建仓 / 加仓 / 减仓场景的条件阈值。只重组现有规则与价位，不产生新指标。
+template_min = 7        # 趋势模板至少成立条数（/8）
+risk_max_pct = 8.0      # 建仓：收盘距下方最近支撑的最大百分比
+extended_pct = 20.0     # 加仓：收盘高出 SMA50 的上限百分比
+template_weak = 6       # 风控：趋势模板低于此条数记为警示
+warn_many = 3           # 风控：达到此警示数显示为多项警示
 [ui]
 theme = "light"
 palette_version = 3
@@ -84,11 +91,34 @@ neutral = "#687785"
 caution = "#A8580A"
 negative = "#9A3B5C"
 accent = "#495AA6"
+control = "#2F6FDB"        # 图上“标出价位”勾选等少量强调
+action = "#3A4556"         # 左栏“我的资产 / 历史案例”选中色
+replay = "#E2711D"         # 回放模式开启时的颜色
 ink = "#383838"
 background = "#F4F4F5"
 sidebar = "#EBEBED"
+icon_colors = ["#FFFFFF","#E39A0B","#10A08E","#E2506B"]   # 图标：底色、基波、二次谐波、三次谐波
+icon_style = "ribbon"     # 图标样式：ribbon（三条谐波在同一中线交织、两端收尖）、prism、rows
 palette = ["#317F89","#C08539","#76659F","#4A76AC","#9E626A","#748549","#83694B","#57767D"]
 ranges = [126,252,756,1260,0]
+[ui.method_colors]
+# 资产页方法按钮与右栏来源标签的配色：每个方法一种颜色，浅色衬底配饱和文字，选中时实底。
+summary = "#2F6FDB"
+stage = "#6E56CF"
+trend_template = "#2F9E5E"
+avwap = "#E2711D"
+volume_profile = "#1A9BA6"
+chan_d = "#D9467E"
+chan_w = "#5C6B80"
+levels = "#B07A1A"
+environment = "#5F8A2E"
+[ui.scenario_colors]
+entry = "#2F9E5E"
+add = "#2F6FDB"
+reduce = "#E2711D"
+pass = "#2F9E5E"
+fail = "#E2711D"
+warn = "#D64545"
 [markets]
 US = "XNYS"
 HK = "XHKG"

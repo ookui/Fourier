@@ -24,8 +24,9 @@ clang -O2 -fobjc-arc -mmacosx-version-min=14.0 -dynamiclib -framework AppKit \
   Sources/WindLogin/Window.m -o "$out/Frameworks/FourierWindLogin.dylib"
 codesign --force --sign - "$out/Frameworks/FourierWindLogin.dylib"
 cp scripts/Info.plist "$out/Info.plist"
-icon_color=$("$py" -c 'import tomllib; print(tomllib.load(open("tamon.toml","rb"))["ui"]["accent"])')
-swift scripts/icon.swift .build/Fourier.iconset "$icon_color"
+icon_colors=$("$py" -c 'import tomllib; print(",".join(tomllib.load(open("tamon.toml","rb"))["ui"]["icon_colors"]))')
+icon_style=$("$py" -c 'import tomllib; print(tomllib.load(open("tamon.toml","rb"))["ui"].get("icon_style","ribbon"))')
+swift scripts/icon.swift .build/Fourier.iconset "$icon_colors" "$icon_style"
 "$py" scripts/icns.py .build/Fourier.iconset "$out/Resources/Fourier.icns"
 # The executable embeds CPython. Our Mach-O extensions resolve Python symbols from it.
 # Stage from scratch so older package payloads cannot survive an upgrade.

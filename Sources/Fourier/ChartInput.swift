@@ -6,6 +6,8 @@ struct ChartInput: NSViewRepresentable {
   var pan: (Double) -> Void
   var hover: (CGPoint?) -> Void
   var pick: (CGFloat) -> Void
+  /// ↑ / ↓ while the chart has keyboard focus: +1 zooms in, -1 zooms out. Returns false to pass the key on.
+  var step: (Int) -> Bool = { _ in false }
 
   func makeNSView(context: Context) -> Surface { Surface(input: self) }
   func updateNSView(_ view: Surface, context: Context) { view.input = self }
@@ -38,7 +40,15 @@ struct ChartInput: NSViewRepresentable {
     override func mouseEntered(with event: NSEvent) { input.hover(point(event)) }
     override func mouseMoved(with event: NSEvent) { input.hover(point(event)) }
     override func mouseExited(with event: NSEvent) { input.hover(nil) }
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) {
+      let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+      if flags.isEmpty, event.keyCode == 126, input.step(1) { return }
+      if flags.isEmpty, event.keyCode == 125, input.step(-1) { return }
+      super.keyDown(with: event)
+    }
     override func mouseDown(with event: NSEvent) {
+      window?.makeFirstResponder(self)
       let p = point(event)
       start = p
       lastX = p.x

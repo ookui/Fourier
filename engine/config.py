@@ -91,7 +91,7 @@ def validate_config(settings):
     from datetime import date
 
     cfg = merge(defaults(), settings)
-    for group in ("sync", "stage", "trend", "avwap", "chan", "profile", "levels"):
+    for group in ("sync", "stage", "trend", "avwap", "chan", "profile", "levels", "playbook"):
         for key, ref in defaults()[group].items():
             value = cfg[group][key]
             if type(ref) is int and (type(value) is not int or value < 1):
@@ -135,11 +135,15 @@ def validate_config(settings):
             "caution",
             "negative",
             "accent",
+            "control",
+            "action",
+            "replay",
             "background",
             "sidebar",
             "ink",
         )
-    ] + cfg["ui"]["palette"]
+    ] + cfg["ui"]["palette"] + cfg["ui"]["icon_colors"]
+    colors += list(cfg["ui"]["method_colors"].values()) + list(cfg["ui"]["scenario_colors"].values())
     if any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in colors):
         raise ValueError("颜色使用 #RRGGBB 格式")
     return cfg

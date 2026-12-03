@@ -65,10 +65,12 @@ extension Color {
 let methods = [
   "summary", "stage", "trend_template", "avwap", "volume_profile", "chan_d", "chan_w", "levels",
 ]
+/// Order of the workbench method list and of the ⌥1–⌥9 shortcuts.
+let methodOrder = methods + ["environment"]
 let titles = [
   "summary": "综合摘要", "stage": "阶段与相对强度", "trend_template": "趋势模板", "avwap": "锚定 VWAP",
   "volume_profile": "成交量分布", "chan_d": "缠论 · 日线", "chan_w": "缠论 · 周线", "levels": "关键价位梯",
-  "environment": "市场环境",
+  "environment": "基准环境",
 ]
 let icons = [
   "summary": "text.alignleft", "stage": "waveform.path.ecg", "trend_template": "checklist",
@@ -148,6 +150,12 @@ final class Engine {
     }
   }
 
+  var alive: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return !stopped && process.isRunning
+  }
+
   func stop() {
     try? input.fileHandleForWriting.close()
     if process.isRunning {
@@ -197,6 +205,15 @@ struct ResearchLocation: Equatable {
   @Published private(set) var backHistory: [ResearchLocation] = []
   @Published private(set) var forwardHistory: [ResearchLocation] = []
   var method: String { selectedMethods.last ?? "summary" }
+  /// Methods whose layers are drawn on top of the focused method.
+  var overlays: [String] { Array(selectedMethods.dropLast()) }
+  /// Replay requests from the menu: delta 0 toggles replay, ±1 steps one bar.
+  @Published private(set) var replayTick = 0
+  private(set) var replayDelta = 0
+  func requestReplay(_ delta: Int) {
+    replayDelta = delta
+    replayTick += 1
+  }
   var location: ResearchLocation {
     ResearchLocation(practice: practice, page: page, group: group, id: id, selected: selectedMethods)
   }
@@ -247,6 +264,9 @@ struct ResearchLocation: Equatable {
   @Published var fetching = false
   @Published var practice = false
   var engine: Engine?
+  /// One calculation process per data set, kept alive so switching data sets is immediate.
+  private var pool = [Bool: Engine]()
+  private var homeCache = [Bool: J]()
   private var batchID: UUID?
   var root: String {
     UserDefaults.standard.string(forKey: "FourierWorkspace") ?? ""
@@ -264,6 +284,11 @@ struct ResearchLocation: Equatable {
     color("accent")
   }
 
+  /// One steady colour for controls: data-set switch, chart tools, add buttons.
+  var control: Color {
+    color("control")
+  }
+
   func color(_ key: String) -> Color {
     var resolved = key
     if home["ui"]["red_up"].flag {
@@ -274,7 +299,36 @@ struct ResearchLocation: Equatable {
     return value.isEmpty ? .accentColor : Color(hex: value)
   }
 
-  func start(practice: Bool = false, root chosen: String? = nil, restoring: ResearchLocation? = nil) async {
+  func directory(_ practice: Bool) -> String {
+    practice
+      ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Fourier/历史案例").path
+      : root
+  }
+
+  func stopAll() {
+    for e in pool.values { e.stop() }
+    pool.removeAll()
+  }
+
+  /// Opens a data set. An existing process and the last home listing are reused, so the list
+  /// appears at once and is refreshed in the background. `restart` reloads changed settings.
+  /// Tana-style colour of one analysis method, from [ui.method_colors].
+  func methodColor(_ key: String) -> Color {
+    let hex = home["ui"]["method_colors"][key].string
+    return hex.isEmpty ? accent : Color(hex: hex)
+  }
+
+  /// Scenario and state colours from [ui.scenario_colors].
+  func tag(_ key: String) -> Color {
+    let hex = home["ui"]["scenario_colors"][key].string
+    return hex.isEmpty ? accent : Color(hex: hex)
+  }
+
+  func start(
+    practice: Bool = false, root chosen: String? = nil, restoring: ResearchLocation? = nil,
+    restart: Bool = false
+  ) async {
     if chosen != nil {
       backHistory.removeAll()
       forwardHistory.removeAll()
@@ -282,37 +336,57 @@ struct ResearchLocation: Equatable {
       backHistory.append(location)
       forwardHistory.removeAll()
     }
-    engine?.stop()
+    if chosen != nil || restart {
+      pool[practice]?.stop()
+      pool[practice] = nil
+      homeCache[practice] = nil
+    }
     batchID = nil
     busy = []
     progress = ""
     overview = J()
-    home = J()
     self.practice = practice
     display(restoring ?? ResearchLocation(practice: practice))
     notice = ""
-    fetching = true
     if let chosen {
       UserDefaults.standard.set(chosen, forKey: "FourierWorkspace")
     }
+    let cached = homeCache[practice]
+    home = cached ?? J()
+    fetching = cached == nil
     do {
-      let trainingDir = FileManager.default.urls(
-        for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(
-          "Fourier/历史案例"
-        ).path
-      let e = try Engine(root: practice ? trainingDir : root, practice: practice)
+      let e: Engine
+      if let running = pool[practice], running.alive {
+        e = running
+      } else {
+        e = try Engine(root: directory(practice), practice: practice)
+        pool[practice] = e
+      }
       engine = e
+      if cached != nil, !id.isEmpty { await loadOverview(id) }
       let h = try await e.call("home")
       guard engine === e else { return }
       home = h
+      homeCache[practice] = h
       notice = h["warning"].string
       fetching = false
-      if !id.isEmpty { await loadOverview(id) }
+      if cached == nil, !id.isEmpty { await loadOverview(id) }
       guard engine === e else { return }
+      prewarm(!practice)
       if !h["readonly"].flag { await updateAll(staleOnly: true) }
       return
     } catch { alert = error.localizedDescription }
     fetching = false
+  }
+
+  /// Starts the other data set's process in the background and caches its home listing.
+  private func prewarm(_ other: Bool) {
+    if let running = pool[other], running.alive { return }
+    guard let e = try? Engine(root: directory(other), practice: other) else { return }
+    pool[other] = e
+    Task {
+      if let h = try? await e.call("home"), pool[other] === e { homeCache[other] = h }
+    }
   }
 
   func call(_ op: String, _ args: [String: Any] = [:]) async throws -> J {
@@ -326,6 +400,7 @@ struct ResearchLocation: Equatable {
       let h = try await e.call("home")
       if engine === e {
         home = h
+        homeCache[practice] = h
       }
     } catch {
       if engine === e {
@@ -419,17 +494,22 @@ struct ResearchLocation: Equatable {
     }
   }
 
-  func drill(_ m: String) {
-    visit(ResearchLocation(practice: practice, page: "method", group: group, id: id, selected: [m]))
+  /// Shows one method in the workbench. Overlays chosen earlier stay on the chart.
+  func drill(_ key: String) {
+    let kept = key == "environment" ? [] : overlays.filter { $0 != key }
+    visit(ResearchLocation(practice: practice, page: "asset", group: group, id: id, selected: kept + [key]))
   }
 
-  func toggleMethod(_ key: String) {
-    guard page == "method", key != "summary", method != "environment" else { drill(key); return }
-    var next = selectedMethods.filter { $0 != "summary" }
-    if let index = next.firstIndex(of: key) { next.remove(at: index) }
-    else { next.append(key) }
-    if next.isEmpty { next = ["summary"] }
-    visit(ResearchLocation(practice: practice, page: "method", group: group, id: id, selected: next))
+  func canOverlay(_ key: String) -> Bool {
+    !["summary", "environment"].contains(key) && key != method && method != "environment"
+  }
+
+  /// Adds or removes another method's layers without changing the focused method.
+  func toggleOverlay(_ key: String) {
+    guard canOverlay(key) else { return }
+    var next = overlays
+    if let index = next.firstIndex(of: key) { next.remove(at: index) } else { next.append(key) }
+    visit(ResearchLocation(practice: practice, page: "asset", group: group, id: id, selected: next + [method]))
   }
 
   func act(_ op: String, _ args: [String: Any]) async -> Bool {

@@ -19,6 +19,14 @@ struct ChartViewport {
     clamp()
   }
 
+  /// Shows bars `from..<to`, used to restore a date window on another series.
+  mutating func show(total: Int, from: Int, to: Int) {
+    self.total = total
+    span = Double(max(0, min(total, to) - max(0, from)))
+    first = Double(max(0, from))
+    clamp()
+  }
+
   mutating func resize(total newTotal: Int) {
     let atEnd = range.upperBound == total
     let showedAll = span == Double(total)

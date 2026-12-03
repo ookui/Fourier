@@ -12,25 +12,62 @@ struct Candle {
   }
 }
 
+/// Visible date range the user has chosen; kept when the method or timeframe changes.
+struct DateWindow: Equatable {
+  var first: String
+  var last: String
+}
+
 struct PriceChart: View {
   @EnvironmentObject var m: Model
   let all: [Candle], layers: [J], count: Int, focus: String, highlights: Set<String>
   var focusRevision = 0
   var seriesKey = ""
+  /// Changes only when the user picks another range preset.
+  var rangeID = 0
+  /// Price axis on a logarithmic scale: equal percentage moves span equal heights.
+  var logScale = false
+  var window: Binding<DateWindow?>? = nil
   var onPick: ((String) -> Void)?
   @ViewState private var hoverFraction: Double?
   @ViewState private var hoverY: CGFloat?
   @ViewState private var viewport = ChartViewport()
 
-  func initialViewport() -> ChartViewport {
+  func presetViewport() -> ChartViewport {
     var next = ChartViewport()
     let index = focus.isEmpty ? nil : all.firstIndex { $0.date >= focus }
     next.reset(total: all.count, preset: count, focus: index)
     return next
   }
 
+  /// The saved date window mapped onto the current bars, or the range preset.
+  func initialViewport() -> ChartViewport {
+    if let w = window?.wrappedValue, !all.isEmpty,
+      let lo = all.firstIndex(where: { $0.date >= w.first }),
+      let hi = all.lastIndex(where: { $0.date <= w.last }),
+      hi - lo + 1 >= Int(m.home["ui"]["min_bars"].number ?? 8)
+    {
+      var next = ChartViewport()
+      next.show(total: all.count, from: lo, to: hi + 1)
+      return next
+    }
+    return presetViewport()
+  }
+
+  func apply(_ next: ChartViewport) {
+    viewport = next
+    publish()
+  }
+
+  func publish() {
+    let r = viewport.range
+    guard let window, !r.isEmpty, r.upperBound <= all.count else { return }
+    let value = DateWindow(first: all[r.lowerBound].date, last: all[r.upperBound - 1].date)
+    if window.wrappedValue != value { window.wrappedValue = value }
+  }
+
   var body: some View {
-    let view = viewport.total == all.count ? viewport : initialViewport()
+    let view = viewport.total == all.count ? viewport : presetViewport()
     let data = Array(all[view.range])
     VStack(alignment: .leading, spacing: 6) {
       if data.isEmpty {
@@ -47,7 +84,7 @@ struct PriceChart: View {
           }
           Text("量 " + b.v.formatted(.number.notation(.compactName))).foregroundStyle(.secondary)
           Spacer(minLength: 0)
-          Button { viewport = initialViewport() } label: { Image(systemName: "arrow.counterclockwise") }
+          Button { apply(presetViewport()) } label: { Image(systemName: "arrow.counterclockwise") }
             .buttonStyle(.borderless).help("恢复所选日期范围").accessibilityLabel("恢复所选日期范围")
         }.font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.65)
         GeometryReader { g in
@@ -70,29 +107,46 @@ struct PriceChart: View {
             }
             ChartInput(zoom: { scale, anchor in
               viewport.zoom(by: scale, at: anchor, minimum: Int(m.home["ui"]["min_bars"].number ?? 8))
-            }, pan: { viewport.pan(byFraction: $0) }, hover: { p in
+              publish()
+            }, pan: { viewport.pan(byFraction: $0); publish() }, hover: { p in
               hoverY = p?.y
               hoverFraction = p.map { $0.x / width }
             }, pick: { x in
               onPick?(data[min(data.count - 1, max(0, Int(x / step)))].date)
+            }, step: { direction in
+              // Zoom on the time axis around the pointer, or the latest bar when the pointer is away.
+              viewport.zoom(
+                by: direction > 0 ? 0.8 : 1.25, at: hoverFraction ?? 1,
+                minimum: Int(m.home["ui"]["min_bars"].number ?? 8))
+              publish()
+              return true
             })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("股价图")
+            .accessibilityLabel("股价图，点击后可用上下方向键缩放")
             .accessibilityValue("\(data.first!.date) 至 \(data.last!.date)，\(data.count) 根 K 线")
             .padding(.trailing, 64)
           }
         }
       }
     }.accessibilityLabel("K 线图，\(data.first?.date ?? "") 至 \(data.last?.date ?? "")")
-    .onAppear { viewport = initialViewport() }
-    .onChange(of: count) { viewport = initialViewport() }
-    .onChange(of: seriesKey) { viewport = initialViewport(); hoverFraction = nil }
-    .onChange(of: all.count) { old, new in
-      if old == 0 || viewport.total == 0 { viewport = initialViewport() }
-      else { viewport.resize(total: new) }
+    .onAppear { apply(initialViewport()) }
+    .onChange(of: rangeID) { apply(presetViewport()) }
+    .onChange(of: seriesKey) { hoverFraction = nil }
+    .onChange(of: (all.first?.date ?? "") + "|" + String(all.count)) { old, _ in
+      // Another series (timeframe or benchmark): restore the same dates.
+      // Same series with more or fewer bars (replay): keep the span and the right edge.
+      if viewport.total == 0 || !old.hasPrefix((all.first?.date ?? "") + "|") {
+        apply(initialViewport())
+      } else {
+        viewport.resize(total: all.count)
+        publish()
+      }
     }
     .onChange(of: focusRevision) {
-      if let index = all.firstIndex(where: { $0.date >= focus }) { viewport.center(on: index) }
+      if let index = all.firstIndex(where: { $0.date >= focus }) {
+        viewport.center(on: index)
+        publish()
+      }
     }
   }
 
@@ -145,7 +199,8 @@ struct PriceChart: View {
     let selected = layers.map { ($0, $0["data"].array.filter(visible)) }
     var lo = d.map(\.l).min()!
     var hi = d.map(\.h).max()!
-    for (l, points) in selected where l["pane"].string == "main" && l["type"].string != "hprofile" {
+    for (l, points) in selected
+    where l["pane"].string == "main" && l["type"].string != "hprofile" && !l["style"]["noscale"].flag {
       for p in points {
         for k in ["value", "low", "high"] {
           if let v = p[k].number {
@@ -155,11 +210,19 @@ struct PriceChart: View {
         }
       }
     }
-    let spread = max(hi - lo, max(abs(hi) * 0.002, 0.001))
-    lo -= spread * 0.05
-    hi += spread * 0.07
+    // Price axis: linear, or logarithmic when every value is positive.
+    let useLog = logScale && lo > 0
+    func fwd(_ v: Double) -> Double { useLog ? log(max(v, 1e-9)) : v }
+    func inv(_ t: Double) -> Double { useLog ? exp(t) : t }
+    var tlo = fwd(lo)
+    var thi = fwd(hi)
+    let spread = max(thi - tlo, useLog ? 0.002 : max(abs(hi) * 0.002, 0.001))
+    tlo -= spread * 0.05
+    thi += spread * 0.07
+    lo = inv(tlo)
+    hi = inv(thi)
     func py(_ v: Double) -> Double {
-      bottom * (1 - (v - lo) / (hi - lo))
+      bottom * (1 - (fwd(v) - tlo) / (thi - tlo))
     }
     let up = m.color("up_color")
     let down = m.color("down_color")
@@ -187,7 +250,7 @@ struct PriceChart: View {
     for n in 0...4 {
       let y = bottom * Double(n) / 4
       stroke(.init(x: 0, y: y), .init(x: w, y: y), .secondary.opacity(0.16), 0.6)
-      label(String(format: "%.2f", hi - (hi - lo) * Double(n) / 4), w + 4, y)
+      label(String(format: "%.2f", inv(thi - (thi - tlo) * Double(n) / 4)), w + 4, y)
     }
     for (_, points) in selected.filter({ $0.0["type"].string == "bgzone" }) {
       for p in points {
@@ -233,13 +296,15 @@ struct PriceChart: View {
       }
       dict[pane] = (min(0, values.min() ?? 0), max(0, values.max() ?? 1))
     }
+    var tags: [(y: Double, text: String, tint: Color)] = []
     for (n, item) in selected.enumerated() {
       let (l, ps) = item
       let k = l["id"].string
       let typ = l["type"].string
       let pane = l["pane"].string
-      let tint = color(Int(l["style"]["colorIndex"].number ?? Double(n))).opacity(
-        highlights.isEmpty || highlights.contains(k) ? 0.98 : 0.22)
+      let hex = l["style"]["hex"].string
+      let tint = (hex.isEmpty ? color(Int(l["style"]["colorIndex"].number ?? Double(n))) : Color(hex: hex))
+        .opacity(highlights.isEmpty || highlights.contains(k) ? 0.98 : 0.22)
       let width = (l["style"]["width"].number ?? 1.35) + (highlights.contains(k) ? 1.6 : 0)
       func y(_ v: Double) -> Double {
         if let b = bounds[pane], let i = subs.firstIndex(of: pane) {
@@ -269,7 +334,16 @@ struct PriceChart: View {
         }
       case "hline":
         if let v = ps.first?["value"].number {
-          stroke(.init(x: 0, y: y(v)), .init(x: w, y: y(v)), tint, width, true)
+          let tag = l["style"]["tag"].string
+          if pane == "main", v > hi || v < lo {
+            // Reference prices outside the visible range: mark the edge instead of rescaling.
+            if !tag.isEmpty {
+              label((v > hi ? "↑ " : "↓ ") + tag, 4, v > hi ? 8 : bottom - 8, tint)
+            }
+          } else {
+            stroke(.init(x: 0, y: y(v)), .init(x: w, y: y(v)), tint, width, true)
+            if !tag.isEmpty { tags.append((y(v) - 7, tag, tint)) }
+          }
         }
       case "vline":
         for p in ps {
@@ -334,6 +408,21 @@ struct PriceChart: View {
         }
       default: break
       }
+    }
+    // Keep labels of nearby reference lines from overlapping.
+    tags.sort { $0.y < $1.y }
+    for i in tags.indices.dropFirst() where tags[i].y - tags[i - 1].y < 12 {
+      tags[i].y = tags[i - 1].y + 12
+    }
+    for t in tags {
+      let text = context.resolve(
+        Text(t.text).font(.system(size: 10, design: .monospaced)).foregroundColor(t.tint))
+      let size = text.measure(in: CGSize(width: w, height: 20))
+      context.fill(
+        Path(roundedRect: CGRect(x: 2, y: t.y - size.height / 2 - 1, width: size.width + 4, height: size.height + 2),
+             cornerRadius: 2),
+        with: .color(Color(nsColor: .controlBackgroundColor).opacity(0.88)))
+      context.draw(text, at: .init(x: 4, y: t.y), anchor: .leading)
     }
     for (n, anchor) in [(0, UnitPoint.leading), (d.count / 2, .center), (d.count - 1, .trailing)] {
       label(

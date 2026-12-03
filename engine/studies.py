@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 from engine.analysis import *
 from engine.structure import chan
+from engine.playbook import playbook
 
 ORDER = [
     "summary",
@@ -167,4 +168,12 @@ def run(
                 if r["method"] != "stage"
                 else r["events"]
             )
+    env = None
+    if len(b):
+        wb_env = weekly(b)
+        env = stage(wb_env, wb_env[["close"]], cfg["stage"], partial)
+        env.pop("_history", None)
+    summary["playbook"] = playbook(
+        by, float(d.close.iloc[-1]) if len(d) else None, env, cfg["playbook"]
+    )
     return by

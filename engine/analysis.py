@@ -227,6 +227,7 @@ def stage(w, b, p, partial):
         line(r, k, f"MA{n}", series)
     if not candidate:
         return r
+    r["stage_now"] = dict(active=active, candidate=candidate)
     mismatch = active != candidate
     label = (
         f"疑似进入第 {candidate} 阶段"
