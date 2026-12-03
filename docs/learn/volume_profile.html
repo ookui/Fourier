@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成交量分布</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>成交量分布：把一段时间的成交量按价格横着堆起来</h1>
+<p class="lead">普通的成交量柱回答“哪一天成交多”，成交量分布回答“哪个价位成交多”。成交越密集的价位，换手的筹码越多，价格再回到这里时越容易停下来。Fourier 用它给出 POC、价值区上下沿和高量节点，这些价位都进入关键价位梯。</p>
+
+<section>
+<h2>看分布是怎么一天天堆出来的</h2>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="main" role="img" aria-label="K线与右侧分价成交量"></svg></div>
+<div class="ctl"><button id="play" type="button">▶ 逐日堆叠</button><span class="seg" id="win"></span><span class="small mute">窗口终点</span><input id="end" type="range" aria-label="选择窗口终点"></div>
+<div class="legend"><span><i style="background:var(--page)"></i>价值区内</span><span><i style="background:var(--cau)"></i>POC</span><span><i style="background:var(--s1)"></i>价值区外</span><span>● 高量节点 HVN　○ 低量节点 LVN</span></div></div>
+<div class="card rd" id="rd"></div>
+</div>
+<p class="sample">示意数据：同一只合成股票。计算口径与 engine/analysis.py 的 profile() 相同。资产页默认窗口 <span class="pv" data-k="window"></span> 日，参数沙盒可切换 63、126、252 日或从已有锚点开始。</p>
+</section>
+
+<section>
+<h2>只有日线时，一根K线的成交量怎么分到各个价位</h2>
+<div class="two">
+<div>
+<p>日线只记录全天的最高、最低价和成交量，看不到逐笔成交价格。引擎假设成交在最高到最低之间均匀分布：先把整个窗口的最低到最高价等分成 <span class="pv" data-k="bins"></span> 档，再按这根K线与每一档重叠的价格宽度，按比例分摊当天的前复权成交量。最高等于最低时，全部计入所在的一档。</p>
+<p>这个假设在单日波动不大时足够准确。遇到长上影或长下影，真实成交多集中在实体附近，分配会高估影线位置的成交量。</p>
+</div>
+<div class="card"><div class="fig short"><svg id="alloc" role="img" aria-label="单根K线成交量的分配"></svg></div></div>
+</div>
+</section>
+
+<section>
+<h2>价值区：从 POC 出发，每次向成交量较大的一侧扩一档</h2>
+<div class="grid">
+<div class="card"><div class="fig"><svg id="va" role="img" aria-label="价值区扩展过程"></svg></div>
+<div class="ctl"><button id="vaStep" type="button">下一步</button><button id="vaAuto" type="button">自动</button><button id="vaReset" type="button">重来</button></div></div>
+<div class="card rd" id="vaRd"></div>
+</div>
+<p class="small mute" style="margin-top:8px">为了看清每一步，这张图只分 12 档。规则与引擎相同：比较当前区间上方一档和下方一档的成交量，上方严格更大就向上扩，否则向下扩；累计达到 <span class="pv" data-k="value_area"></span> 时停止。所以价值区并不以 POC 为中心对称。</p>
+</section>
+
+<section>
+<h2>读图要点</h2>
+<div class="two">
+<ul class="pts">
+<li><b>POC</b>：成交量最大一档的中心价。一段时间里市场认可度最高的价格，常像磁铁一样把价格拉回来。</li>
+<li><b>VAH / VAL</b>：价值区上沿和下沿。收盘在 VAH 上方，说明市场开始接受更高的价格；跌回价值区，上涨失去确认；跌破 VAL，往往要到下一个高量节点才有支撑。</li>
+<li><b>高量节点 HVN</b>：局部成交量的峰。价格经过这里会放慢、整理，前 <span class="pv" data-k="nodes"></span> 个进入关键价位梯。</li>
+<li><b>低量节点 LVN</b>：局部成交量的谷。筹码稀薄，价格穿过往往很快。突破一个高量区后，上方若是低量区，走势通常更顺。</li>
+</ul>
+<div>
+<h3>窗口长度改变结论</h3>
+<p class="small">窗口越短，分布越反映近期的换手；窗口越长，越能看到大级别的筹码堆积。上图切换 63、126、252 日，POC 可能落在完全不同的位置。在资产页“参数”里还可以从某个锚点开始统计，例如从最近财报反应日起，看财报后的换手集中在哪里。</p>
+<h3>与 A 股软件“筹码分布”的区别</h3>
+<p class="small">筹码分布会按换手率让旧的成交逐渐衰减，试图估计当前还剩多少持仓、成本在哪里。成交量分布只统计窗口内的成交，不做衰减。前者回答“现在谁拿着”，后者回答“在哪里换过手”，两者对应不同的问题。</p>
+</div>
+</div>
+</section>
+
+<section>
+<h2>在 Fourier 里怎么读</h2>
+<div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
+<tr><td>结论</td><td>“价值区上方 / 内部 / 下方”，以及“N 个交易日中，主要成交区间 VAL–VAH”。</td></tr>
+<tr><td>指标</td><td>POC、VAH、VAL，HVN1–3、LVN1–3 的价格。</td></tr>
+<tr><td>规则核对</td><td>“收盘处于价值区”。</td></tr>
+<tr><td>图层</td><td>分价成交量（右侧横柱），价值区矩形，POC、VAH、VAL 三条水平线。</td></tr>
+<tr><td>关键价位梯</td><td>POC、VAH、VAL 和前 <span class="pv" data-k="nodes"></span> 个 HVN 进入价位梯。它们常和均线、AVWAP 汇合成同一价位区。</td></tr>
+<tr><td>场景要点</td><td>不单独设条件，通过关键价位梯参与“下方最近支撑”“突破参照”等价位。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>参数</h2>
+<div id="ptab"></div>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>均匀分配是近似。日内成交集中在开盘和收盘附近，单日波动越大，误差越大。</li>
+<li>港股小盘股、停牌复牌前后，成交稀薄或集中在少数几天，分布会被个别日子主导。</li>
+<li>指数的“成交量”是成分股成交的汇总，对指数做成交量分布只能看大致的密集区。</li>
+<li>分档数会影响 POC 和节点的位置。档太细，相邻节点挨得很近，进入价位梯后多半被 1% 的合并距离并到一起；档太粗，POC 的价位精度下降。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f2, pct, sc, yax, candles, canvas} = FX;
+FX.theme('volume_profile'); FX.chrome('volume_profile');
+const p = P.profile, X = FX.data(), s = X.s, n = s.length;
+document.querySelectorAll('.pv').forEach(e => e.textContent = p[e.dataset.k]);
+let win = p.window, k = null, timer = null;
+const endR = $('end'); endR.min = 252; endR.max = n - 1; endR.value = 600;
+$('win').innerHTML = [63, 126, 252].map(w => `<button type="button" data-w="${w}">${w} 日</button>`).join('');
+const mark = () => $('win').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.w === win));
+$('win').onclick = e => { const b = e.target.closest('button'); if (b) { win = +b.dataset.w; stop(); draw(); } };
+mark();
+const draw = () => { mark(); main(); read(); };
+const main = canvas('main', (W, H) => {
+  const e = +endR.value, st = e - win + 1, upto = k == null ? e : k;
+  const full = FX.profile(e, st), pr = FX.profile(upto, st), fin = upto === e;
+  const hw = Math.min(190, W * 0.3), ml = 4, mr = 44, mt = 10, mb = 10, cx1 = W - mr - hw - 10, x = sc(st - 0.5, e + 0.5, ml, cx1), cw = Math.max(1, (cx1 - ml) / win * 0.6);
+  const lo = full.low * 0.985, hi = full.high * 1.015, y = sc(lo, hi, H - mb, mt);
+  let o = yax(y, lo, hi, W - mr, 4);
+  if (fin) o += `<rect x="0" y="${y(pr.vah)}" width="${W - mr}" height="${y(pr.val) - y(pr.vah)}" fill="var(--page)" opacity=".08"/>`;
+  o += candles(s, st, upto, x, y, cw);
+  const hx = W - mr - hw, bmax = Math.max(...full.v);
+  pr.v.forEach((v, i) => { const yt = y(pr.edges[i + 1]), yb = y(pr.edges[i]); const inVA = fin && i >= pr.a && i <= pr.b; o += `<rect x="${hx}" y="${yt + 0.4}" width="${v / bmax * hw}" height="${Math.max(0.8, yb - yt - 0.8)}" fill="${fin && i === pr.poc ? 'var(--cau)' : inVA ? 'var(--page)' : 'var(--s1)'}" opacity="${inVA || !fin ? .85 : .45}"/>`; });
+  if (fin) {
+    o += `<line x1="0" x2="${W - mr}" y1="${y(pr.pocP)}" y2="${y(pr.pocP)}" stroke="var(--cau)" stroke-width="1.5"/><text x="${ml + 4}" y="${y(pr.pocP) - 5}" class="b" style="fill:var(--cau)">POC ${f2(pr.pocP)}</text>`;
+    o += `<text x="${ml + 4}" y="${y(pr.vah) - 5}">VAH ${f2(pr.vah)}</text><text x="${ml + 4}" y="${y(pr.val) + 14}">VAL ${f2(pr.val)}</text>`;
+    pr.hvn.forEach(v => o += `<circle cx="${hx - 7}" cy="${y(v)}" r="3.5" fill="var(--cau)"/>`);
+    pr.lvn.forEach(v => o += `<circle cx="${hx - 7}" cy="${y(v)}" r="3.5" fill="var(--card)" stroke="var(--mute)" stroke-width="1.5"/>`);
+  } else o += `<text x="${hx}" y="${mt + 12}" class="b">已统计 ${upto - st + 1} / ${win} 日</text>`;
+  return o;
+});
+function read() {
+  const e = +endR.value, st = e - win + 1, pr = FX.profile(e, st), c = s[e].c;
+  const col = pr.where === '上方' ? 'var(--pos)' : pr.where === '下方' ? 'var(--neg)' : 'var(--neu)';
+  const tip = pr.where === '上方' ? '收盘在价值区上方，市场接受了更高的价格。回落时 VAH 一带是第一个参照。' : pr.where === '下方' ? '收盘在价值区下方，失去了主要换手区的支撑。下方要看高量节点。' : '收盘在价值区内部，处于主要换手区间，方向尚未离开这一区域。';
+  $('rd').innerHTML = `<div><div class="small mute">${s[st].t} 至 ${s[e].t}，收盘 ${f2(c)}</div><div class="big" style="color:${col}">价值区${pr.where}</div><div class="small mute">${win} 个交易日中，主要成交区间 ${f2(pr.val)}–${f2(pr.vah)}。</div></div>
+  <div class="kv"><span>POC</span><span>${f2(pr.pocP)}</span><span>VAH</span><span>${f2(pr.vah)}</span><span>VAL</span><span>${f2(pr.val)}</span>${pr.hvn.map((v, i) => `<span>HVN${i + 1}</span><span>${f2(v)}</span>`).join('')}${pr.lvn.map((v, i) => `<span>LVN${i + 1}</span><span>${f2(v)}</span>`).join('')}</div>
+  <ul class="chk"><li><b class="${pr.where === '内部' ? 'ok' : 'no'}">${pr.where === '内部' ? '✓' : '✕'}</b><span>收盘处于价值区</span><span class="v">${f2(c)} / ${f2(pr.val)}–${f2(pr.vah)}</span></li></ul>
+  <div class="act">${tip}</div>`;
+}
+function stop() { if (timer) { clearInterval(timer); timer = null; } k = null; $('play').textContent = '▶ 逐日堆叠'; $('play').classList.remove('on'); }
+$('play').onclick = () => { if (timer) { stop(); draw(); return; } const e = +endR.value; k = e - win + 3; $('play').textContent = '❚❚ 停止'; $('play').classList.add('on'); timer = setInterval(() => { k += Math.max(1, Math.round(win / 90)); if (k >= e) { stop(); draw(); return; } main(); }, 45); };
+endR.oninput = () => { stop(); draw(); };
+read();
+
+// 单根K线的分配
+canvas('alloc', (W, H) => {
+  const bar = {h: 11.8, l: 10.3, o: 10.6, c: 11.5, v: 3.0}, edges = [10, 10.5, 11, 11.5, 12], y = sc(9.9, 12.1, H - 10, 10), x0 = 60;
+  let o = '';
+  edges.forEach(e => o += `<line x1="${x0 - 20}" x2="${W - 10}" y1="${y(e)}" y2="${y(e)}" stroke="var(--rule)"/><text x="${x0 - 24}" y="${y(e) + 4}" text-anchor="end">${e.toFixed(1)}</text>`);
+  o += `<line x1="${x0 + 10}" x2="${x0 + 10}" y1="${y(bar.h)}" y2="${y(bar.l)}" stroke="var(--up)" stroke-width="1.5"/><rect x="${x0}" y="${y(bar.c)}" width="20" height="${y(bar.o) - y(bar.c)}" fill="var(--up)"/>`;
+  const bw = W - x0 - 150;
+  for (let j = 0; j < 4; j++) { const ov = Math.max(0, Math.min(bar.h, edges[j + 1]) - Math.max(bar.l, edges[j])), q = ov / (bar.h - bar.l) * bar.v; const yt = y(edges[j + 1]), yb = y(edges[j]); o += `<rect x="${x0 + 50}" y="${yt + 2}" width="${q / bar.v * bw}" height="${yb - yt - 4}" fill="var(--page)" opacity=".75"/><text x="${x0 + 56 + q / bar.v * bw}" y="${(yt + yb) / 2 + 4}" class="b">${(ov).toFixed(1)} ÷ 1.5 × 3.0 = ${q.toFixed(2)} 百万股</text>`; }
+  o += `<text x="${x0 - 10}" y="${H - 1}">最高 11.8、最低 10.3、成交 3.0 百万股</text>`;
+  return o;
+});
+
+// 价值区扩展
+const E = Math.min(n - 1, 600), DEMO = FX.profile(E, E - p.window + 1, {bins: 12});
+let step = 0, vtimer = null;
+const va = canvas('va', (W, H) => {
+  const [a, b] = DEMO.steps[step], bm = Math.max(...DEMO.v), ml = 70, mr = 80, bh = (H - 20) / 12, y = i => H - 10 - (i + 1) * bh, x = v => ml + v / bm * (W - ml - mr);
+  let o = '';
+  DEMO.v.forEach((v, i) => {
+    const inA = i >= a && i <= b, next = step + 1 < DEMO.steps.length ? DEMO.steps[step + 1] : null, cand = !inA && (i === a - 1 || i === b + 1);
+    const pick = next && ((next[0] < a && i === next[0]) || (next[1] > b && i === next[1]));
+    o += `<rect x="${ml}" y="${y(i) + 2}" width="${x(v) - ml}" height="${bh - 4}" rx="2" fill="${i === DEMO.poc ? 'var(--cau)' : inA ? 'var(--page)' : 'var(--s1)'}" opacity="${inA ? .9 : cand ? .6 : .3}" ${pick ? 'stroke="var(--ink)" stroke-width="2"' : ''}/>`;
+    o += `<text x="${ml - 8}" y="${y(i) + bh / 2 + 4}" text-anchor="end">${DEMO.ctr(i).toFixed(1)}</text><text x="${x(v) + 6}" y="${y(i) + bh / 2 + 4}">${(v / DEMO.tot * 100).toFixed(1)}%</text>`;
+  });
+  return o;
+});
+function vaRead() {
+  const [a, b, f] = DEMO.steps[step], done = step === DEMO.steps.length - 1, next = DEMO.steps[step + 1];
+  let why = '';
+  if (step === 0) why = `从成交量最大的一档开始，它就是 POC（${DEMO.ctr(DEMO.poc).toFixed(1)}）。`;
+  if (next) { const up = a === next[0], vu = b + 1 < 12 ? DEMO.v[b + 1] : null, vd = a > 0 ? DEMO.v[a - 1] : null; why += ` 下一步比较上方一档 ${vu == null ? '（已到顶）' : (vu / DEMO.tot * 100).toFixed(1) + '%'} 与下方一档 ${vd == null ? '（已到底）' : (vd / DEMO.tot * 100).toFixed(1) + '%'}，${up ? '向上' : '向下'}扩展，图中加框的一档。`; }
+  if (done) why = `累计 ${(f * 100).toFixed(1)}%，达到 ${(p.value_area * 100).toFixed(0)}%，停止。价值区为 ${DEMO.edges[a].toFixed(1)}–${DEMO.edges[b + 1].toFixed(1)}。`;
+  $('vaRd').innerHTML = `<div><div class="small mute">第 ${step} 步</div><div class="big">${(f * 100).toFixed(1)}%</div><div class="small mute">价值区已覆盖的成交量</div></div><div class="small" style="font-size:14px">${why}</div>`;
+  va();
+}
+$('vaStep').onclick = () => { if (step < DEMO.steps.length - 1) { step++; vaRead(); } };
+$('vaReset').onclick = () => { step = 0; if (vtimer) { clearInterval(vtimer); vtimer = null; } vaRead(); };
+$('vaAuto').onclick = () => { if (vtimer) return; vtimer = setInterval(() => { if (step >= DEMO.steps.length - 1) { clearInterval(vtimer); vtimer = null; return; } step++; vaRead(); }, 700); };
+vaRead();
+$('ptab').innerHTML = FX.params('profile', [['window', '默认统计窗口（交易日）'], ['bins', '价格分档数'], ['value_area', '价值区覆盖的成交量比例'], ['nodes', '列出的高量、低量节点个数']]);
+}
+</script>
+</body>
+</html>

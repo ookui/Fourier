@@ -31,7 +31,7 @@ import SwiftUI
         Button("添加资产…") {
           model.editRow = J()
           model.sheet = "add"
-        }.keyboardShortcut("n").disabled(model.practice || model.home["readonly"].flag)
+        }.keyboardShortcut("n").disabled(model.home["readonly"].flag)
       }
       CommandGroup(replacing: .appSettings) {
         Button("设置…") { model.sheet = "settings" }.keyboardShortcut(",")
@@ -72,6 +72,7 @@ import SwiftUI
 
 struct Shell: View {
   @EnvironmentObject var m: Model
+  @AppStorage("FourierLessonsCollapsed") var lessonsCollapsed = false
   var body: some View {
     NavigationSplitView {
       VStack(alignment: .leading, spacing: 0) {
@@ -80,44 +81,28 @@ struct Shell: View {
           Text("Fourier").font(.system(size: 21, weight: .semibold, design: .rounded))
         }.padding(.horizontal, 17).padding(.vertical, 9)
         Divider()
-        VStack(alignment: .leading, spacing: 7) {
-          HStack(spacing: 2) {
-            ForEach([("我的资产", false), ("历史案例", true)], id: \.1) { title, value in
-              Button {
-                if value != m.practice { Task { await m.start(practice: value) } }
-              } label: {
-                Text(title).font(.system(size: 12, weight: m.practice == value ? .semibold : .regular))
-                  .frame(maxWidth: .infinity).padding(.vertical, 4)
-                  .foregroundStyle(m.practice == value ? Color.white : Color.primary)
-                  .background(m.practice == value ? m.color("action") : Color.clear, in: RoundedRectangle(cornerRadius: 5))
-                  .contentShape(Rectangle())
-              }.buttonStyle(.plain).hoverHighlight(radius: 5, strength: m.practice == value ? 0 : 0.06)
-                .accessibilityAddTraits(m.practice == value ? .isSelected : [])
-            }
-          }
-          .padding(2)
-          .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-          .disabled(m.fetching)
-          Text(m.practice ? "内置三只股票与三个指数，独立数据，用于练习和回放。" : "自选资产与基准指数，按交易日增量更新。")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(.horizontal, 14).padding(.vertical, 12)
-        Divider()
         ScrollView {
           VStack(alignment: .leading, spacing: 2) {
-            SectionTitle("资产")
-            nav("全部资产", "square.grid.2x2", !m.archive && m.group.isEmpty,
+            SidebarHeader("资产")
+            nav("全部资产", "square.grid.2x2", isList && !m.archive && m.group.isEmpty,
                 count: m.rows.filter { !$0["archived"].flag }.count) { m.showHome() }
             ForEach(
               Array(Set(m.rows.filter { !$0["archived"].flag }.map { $0["group_name"].string }))
                 .sorted(), id: \.self
             ) { g in
-              nav(groupTitle(g), "folder", !m.archive && m.group == g,
+              nav(groupTitle(g), "folder", isList && !m.archive && m.group == g,
                   count: m.rows.filter { !$0["archived"].flag && $0["group_name"].string == g }.count,
                   indent: true) { m.showHome(g) }
             }
-            if !m.practice {
-              nav("归档", "archivebox", m.archive, count: m.rows.filter { $0["archived"].flag }.count) {
-                m.showHome(archived: true)
+            nav("归档", "archivebox", m.archive, count: m.rows.filter { $0["archived"].flag }.count) {
+              m.showHome(archived: true)
+            }
+            SidebarHeader("指标学习", collapsed: $lessonsCollapsed)
+            if !lessonsCollapsed {
+              ForEach(lessons, id: \.key) { l in
+                nav(l.title, l.icon, m.page == "learn" && m.lesson == l.key, tint: m.methodColor(l.color)) {
+                  m.showLesson(l.key)
+                }
               }
             }
           }.padding(10)
@@ -131,6 +116,8 @@ struct Shell: View {
           ProgressView("正在打开工作区…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if m.page == "asset" {
           Workbench().id(m.id)
+        } else if m.page == "learn" {
+          LessonView(key: m.lesson)
         } else {
           HomeView()
         }
@@ -164,9 +151,14 @@ struct Shell: View {
               Button(m.overview["instrument"].text("name", m.id)) { m.drill("summary") }.buttonStyle(.plain)
               Text("/").foregroundStyle(.tertiary)
               Text(titles[m.method] ?? "")
+            } else if m.page == "learn" {
+              Image(systemName: "graduationcap")
+              Text("指标学习")
+              Text("/").foregroundStyle(.tertiary)
+              Text(lessons.first { $0.key == m.lesson }?.title ?? "")
             } else {
-              Image(systemName: m.practice ? "book" : "rectangle.3.group")
-              Text(m.practice ? "历史案例 · 练习" : "我的资产")
+              Image(systemName: "rectangle.3.group")
+              Text("我的资产")
             }
           }.font(.callout)
         }
@@ -176,8 +168,6 @@ struct Shell: View {
               ProgressView().controlSize(.small)
               Text(m.progress.isEmpty ? "正在更新 " + m.busy.sorted().joined(separator: "、") : m.progress)
                 .lineLimit(1)
-            } else if m.practice {
-              Label("案例行情", systemImage: "chart.xyaxis.line")
             } else {
               Label("本地数据库", systemImage: "internaldrive")
             }
@@ -241,18 +231,22 @@ struct Shell: View {
     }
   }
 
-  /// Practice data stores its stocks in a group named after the data set itself.
   func groupTitle(_ g: String) -> String {
-    m.practice && g == "历史案例" ? "案例个股" : (g.isEmpty ? "未分组" : g)
+    g.isEmpty ? "未分组" : g
+  }
+
+  /// The asset list pages, as opposed to an asset or a lesson.
+  var isList: Bool {
+    m.page == "home" || m.page == "archive"
   }
 
   func nav(
     _ text: String, _ icon: String, _ active: Bool, count: Int? = nil, indent: Bool = false,
-    _ action: @escaping () -> Void
+    tint: Color? = nil, _ action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack {
-        Image(systemName: icon).frame(width: 19)
+        Image(systemName: icon).frame(width: 19).foregroundStyle(active ? m.accent : (tint ?? .primary))
         Text(text)
         Spacer()
         if let count { Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
@@ -303,6 +297,36 @@ struct Brand: View {
         c.fill(ribbon, with: .color(colors[j + 1].opacity(0.92)))
       }
     }
+  }
+}
+
+/// Top-level sidebar section (资产, 指标学习). A binding adds a collapse chevron.
+struct SidebarHeader: View {
+  let title: String
+  var collapsed: Binding<Bool>?
+  init(_ t: String, collapsed: Binding<Bool>? = nil) {
+    title = t
+    self.collapsed = collapsed
+  }
+
+  var body: some View {
+    HStack {
+      Text(title).font(.system(size: 15, weight: .semibold))
+      Spacer()
+      if let collapsed {
+        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(.secondary)
+          .rotationEffect(.degrees(collapsed.wrappedValue ? -90 : 0))
+      }
+    }
+    .padding(.leading, 9).padding(.trailing, 9).padding(.top, 16).padding(.bottom, 6)
+    .contentShape(Rectangle())
+    .onTapGesture {
+      guard let collapsed else { return }
+      withAnimation(.easeInOut(duration: 0.18)) { collapsed.wrappedValue.toggle() }
+    }
+    .help(collapsed == nil ? "" : (collapsed!.wrappedValue ? "展开" : "折叠"))
+    .accessibilityAddTraits(collapsed == nil ? [.isHeader] : [.isHeader, .isButton])
   }
 }
 
@@ -396,7 +420,7 @@ struct RowMenu: View {
         }
       }
     }
-    if !m.practice, !m.home["readonly"].flag {
+    if !m.home["readonly"].flag {
       Divider()
       Button("删除资产…", role: .destructive) { m.pendingDelete = row }
     }

@@ -43,6 +43,25 @@ class StorageTest(unittest.TestCase):
     def update(self, end="2024-01-03", **kw):
         return sync(self.s, self.i, cutoff=end, fetcher=self.fetch, **kw)
 
+    def test_backfill_when_start_moves_earlier(self):
+        self.s.cfg["sync"]["history_start"] = "2024-01-03"
+        self.update()
+        self.assertEqual(len(self.s.frame(self.i)), 1)
+        self.s.cfg["sync"]["history_start"] = ""
+        self.s.db.execute("UPDATE instruments SET list_date=NULL WHERE id=?", (self.i,))
+        self.s.db.commit()
+        from engine.sync import wanted
+        self.assertTrue(wanted(self.s, self.i)[1])
+        self.calls.clear()
+        msg = self.update()
+        self.assertFalse(wanted(self.s, self.i)[1])
+        self.assertEqual(len(self.s.frame(self.i)), 2)
+        self.assertEqual(self.calls[0][2], "1900-01-01")
+        self.assertIn("已更新", msg)
+        self.calls.clear()
+        self.assertEqual(self.update(), "已是最新")
+        self.assertFalse(self.calls)
+
     def test_increment_and_zero_calls(self):
         self.update()
         self.calls.clear()

@@ -485,6 +485,11 @@ struct Workbench: View {
         Divider()
       }
     case "方法说明":
+      Button {
+        m.showLesson(lessonKey(currentMethod))
+      } label: {
+        Label("打开图解：" + (lessons.first { $0.key == lessonKey(currentMethod) }?.title ?? ""), systemImage: "graduationcap")
+      }.buttonStyle(.plain).foregroundStyle(m.control).hoverHighlight(radius: 4, strength: 0.07)
       ForEach(
         Array(result["doc"].string.components(separatedBy: "\n").filter { !$0.isEmpty }.enumerated()),
         id: \.offset

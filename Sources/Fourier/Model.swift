@@ -94,12 +94,11 @@ final class Engine {
   private let lock = NSLock()
   private var pending = [String: CheckedContinuation<J, Error>]()
   private var stopped = false
-  init(root: String, practice: Bool) throws {
+  init(root: String) throws {
     let base = Bundle.main.resourceURL!
     process.executableURL = base.appendingPathComponent("python/bin/python3.12")
     process.arguments = [
-      "-B", base.appendingPathComponent("engine/server.py").path, root,
-      practice ? "practice" : "live",
+      "-B", base.appendingPathComponent("engine/server.py").path, root, "live",
     ]
     process.environment = ProcessInfo.processInfo.environment.merging([
       "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUNBUFFERED": "1",
@@ -189,11 +188,28 @@ final class Engine {
 }
 
 struct ResearchLocation: Equatable {
-  var practice: Bool
   var page = "home"
   var group = ""
   var id = ""
   var selected: [String] = []
+  /// Lesson key while page == "learn".
+  var lesson = ""
+}
+
+/// 指标学习: one illustrated page per method, bundled under Resources/learn.
+let lessons: [(key: String, title: String, icon: String, color: String)] = [
+  ("stage", "阶段与相对强度", "waveform.path.ecg", "stage"),
+  ("trend_template", "趋势模板", "checklist", "trend_template"),
+  ("avwap", "锚定 VWAP", "scope", "avwap"),
+  ("volume_profile", "成交量分布", "chart.bar.xaxis", "volume_profile"),
+  ("chan", "缠论", "point.topleft.down.to.point.bottomright.curvepath", "chan_d"),
+  ("levels", "关键价位梯", "square.3.layers.3d", "levels"),
+  ("playbook", "组合使用：场景要点", "rectangle.split.3x1", "summary"),
+]
+
+/// Lesson that explains a workbench method.
+func lessonKey(_ method: String) -> String {
+  ["chan_d": "chan", "chan_w": "chan", "summary": "playbook", "environment": "stage"][method] ?? method
 }
 
 @MainActor final class Model: ObservableObject {
@@ -214,8 +230,9 @@ struct ResearchLocation: Equatable {
     replayDelta = delta
     replayTick += 1
   }
+  @Published private(set) var lesson = ""
   var location: ResearchLocation {
-    ResearchLocation(practice: practice, page: page, group: group, id: id, selected: selectedMethods)
+    ResearchLocation(page: page, group: group, id: id, selected: selectedMethods, lesson: lesson)
   }
 
   func visit(_ destination: ResearchLocation) {
@@ -231,6 +248,7 @@ struct ResearchLocation: Equatable {
     id = destination.id
     group = destination.group
     selectedMethods = destination.selected
+    lesson = destination.lesson
   }
 
   func navigate(back: Bool) async {
@@ -245,13 +263,9 @@ struct ResearchLocation: Equatable {
       backHistory.append(location)
       destination = next
     }
-    if practice != destination.practice {
-      await start(practice: destination.practice, restoring: destination)
-    } else {
-      let oldID = id
-      display(destination)
-      if !id.isEmpty, oldID != id { await loadOverview(id) }
-    }
+    let oldID = id
+    display(destination)
+    if !id.isEmpty, oldID != id { await loadOverview(id) }
   }
   @Published var group = ""
   @Published var search = ""
@@ -262,11 +276,7 @@ struct ResearchLocation: Equatable {
   @Published var busy = Set<String>()
   @Published var progress = ""
   @Published var fetching = false
-  @Published var practice = false
   var engine: Engine?
-  /// One calculation process per data set, kept alive so switching data sets is immediate.
-  private var pool = [Bool: Engine]()
-  private var homeCache = [Bool: J]()
   private var batchID: UUID?
   var root: String {
     UserDefaults.standard.string(forKey: "FourierWorkspace") ?? ""
@@ -284,7 +294,7 @@ struct ResearchLocation: Equatable {
     color("accent")
   }
 
-  /// One steady colour for controls: data-set switch, chart tools, add buttons.
+  /// One steady colour for controls: chart tools, add buttons.
   var control: Color {
     color("control")
   }
@@ -299,20 +309,11 @@ struct ResearchLocation: Equatable {
     return value.isEmpty ? .accentColor : Color(hex: value)
   }
 
-  func directory(_ practice: Bool) -> String {
-    practice
-      ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Fourier/历史案例").path
-      : root
-  }
-
   func stopAll() {
-    for e in pool.values { e.stop() }
-    pool.removeAll()
+    engine?.stop()
+    engine = nil
   }
 
-  /// Opens a data set. An existing process and the last home listing are reused, so the list
-  /// appears at once and is refreshed in the background. `restart` reloads changed settings.
   /// Tana-style colour of one analysis method, from [ui.method_colors].
   func methodColor(_ key: String) -> Color {
     let hex = home["ui"]["method_colors"][key].string
@@ -325,68 +326,39 @@ struct ResearchLocation: Equatable {
     return hex.isEmpty ? accent : Color(hex: hex)
   }
 
-  func start(
-    practice: Bool = false, root chosen: String? = nil, restoring: ResearchLocation? = nil,
-    restart: Bool = false
-  ) async {
+  /// Opens the workspace. `chosen` switches to another folder; `restart` reloads changed settings.
+  func start(root chosen: String? = nil, restart: Bool = false) async {
     if chosen != nil {
       backHistory.removeAll()
       forwardHistory.removeAll()
-    } else if restoring == nil, self.practice != practice, engine != nil {
-      backHistory.append(location)
-      forwardHistory.removeAll()
     }
-    if chosen != nil || restart {
-      pool[practice]?.stop()
-      pool[practice] = nil
-      homeCache[practice] = nil
-    }
+    let keep = location
+    engine?.stop()
+    engine = nil
     batchID = nil
     busy = []
     progress = ""
     overview = J()
-    self.practice = practice
-    display(restoring ?? ResearchLocation(practice: practice))
+    // A restart keeps the page; a new folder starts at the asset list.
+    display(chosen == nil && keep.page == "learn" ? keep : ResearchLocation())
     notice = ""
     if let chosen {
       UserDefaults.standard.set(chosen, forKey: "FourierWorkspace")
     }
-    let cached = homeCache[practice]
-    home = cached ?? J()
-    fetching = cached == nil
+    home = J()
+    fetching = true
     do {
-      let e: Engine
-      if let running = pool[practice], running.alive {
-        e = running
-      } else {
-        e = try Engine(root: directory(practice), practice: practice)
-        pool[practice] = e
-      }
+      let e = try Engine(root: root)
       engine = e
-      if cached != nil, !id.isEmpty { await loadOverview(id) }
       let h = try await e.call("home")
       guard engine === e else { return }
       home = h
-      homeCache[practice] = h
       notice = h["warning"].string
       fetching = false
-      if cached == nil, !id.isEmpty { await loadOverview(id) }
-      guard engine === e else { return }
-      prewarm(!practice)
       if !h["readonly"].flag { await updateAll(staleOnly: true) }
       return
     } catch { alert = error.localizedDescription }
     fetching = false
-  }
-
-  /// Starts the other data set's process in the background and caches its home listing.
-  private func prewarm(_ other: Bool) {
-    if let running = pool[other], running.alive { return }
-    guard let e = try? Engine(root: directory(other), practice: other) else { return }
-    pool[other] = e
-    Task {
-      if let h = try? await e.call("home"), pool[other] === e { homeCache[other] = h }
-    }
   }
 
   func call(_ op: String, _ args: [String: Any] = [:]) async throws -> J {
@@ -400,7 +372,6 @@ struct ResearchLocation: Equatable {
       let h = try await e.call("home")
       if engine === e {
         home = h
-        homeCache[practice] = h
       }
     } catch {
       if engine === e {
@@ -410,16 +381,20 @@ struct ResearchLocation: Equatable {
   }
 
   func showHome(_ group: String = "", archived: Bool = false) {
-    visit(ResearchLocation(practice: practice, page: archived ? "archive" : "home", group: group))
+    visit(ResearchLocation(page: archived ? "archive" : "home", group: group))
   }
 
   func showAsset() {
-    visit(ResearchLocation(practice: practice, page: "asset", group: group, id: id))
+    visit(ResearchLocation(page: "asset", group: group, id: id))
+  }
+
+  func showLesson(_ key: String) {
+    visit(ResearchLocation(page: "learn", group: group, lesson: key))
   }
 
   func open(_ target: String) async {
     let e = engine
-    visit(ResearchLocation(practice: practice, page: "asset", group: group, id: target))
+    visit(ResearchLocation(page: "asset", group: group, id: target))
     await loadOverview(target)
     guard id == target, engine === e, !home["readonly"].flag else { return }
     await synchronize(target, withBenchmark: true, live: true)
@@ -501,7 +476,7 @@ struct ResearchLocation: Equatable {
   /// Shows one method in the workbench. Overlays chosen earlier stay on the chart.
   func drill(_ key: String) {
     let kept = key == "environment" ? [] : overlays.filter { $0 != key }
-    visit(ResearchLocation(practice: practice, page: "asset", group: group, id: id, selected: kept + [key]))
+    visit(ResearchLocation(page: "asset", group: group, id: id, selected: kept + [key]))
   }
 
   func canOverlay(_ key: String) -> Bool {
@@ -513,7 +488,7 @@ struct ResearchLocation: Equatable {
     guard canOverlay(key) else { return }
     var next = overlays
     if let index = next.firstIndex(of: key) { next.remove(at: index) } else { next.append(key) }
-    visit(ResearchLocation(practice: practice, page: "asset", group: group, id: id, selected: next + [method]))
+    visit(ResearchLocation(page: "asset", group: group, id: id, selected: next + [method]))
   }
 
   /// Asset waiting for the user to confirm deletion.

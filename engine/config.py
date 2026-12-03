@@ -118,7 +118,8 @@ def validate_config(settings):
     for i in cfg["benchmarks"]["default"].values():
         if not parse(i).startswith("IDX:"):
             raise ValueError("默认基准须为指数")
-    date.fromisoformat(cfg["sync"]["history_start"])
+    if cfg["sync"]["history_start"]:
+        date.fromisoformat(cfg["sync"]["history_start"])
     if (
         type(cfg["ui"]["red_up"]) is not bool
         or type(cfg["ui"]["min_bars"]) is not int

@@ -355,21 +355,7 @@ struct SettingsPane: View {
         Text(s["database"].string).textSelection(.enabled)
         Text("数据库和笔记目录可在配置中分别指定。").foregroundStyle(.secondary)
       case "配置":
-        Text("tamon.toml").font(.headline.monospaced())
-        TextEditor(text: $config).font(.system(.caption, design: .monospaced)).border(
-          .secondary.opacity(0.2))
-        HStack {
-          Spacer()
-          Button("保存并重新打开工作区") {
-            Task {
-              do {
-                _ = try await m.call("config", ["text": config])
-                m.sheet = ""
-                await m.start(practice: m.practice, restart: true)
-              } catch { self.error = error.localizedDescription }
-            }
-          }.disabled(m.home["readonly"].flag || !m.busy.isEmpty)
-        }
+        ConfigPane()
       case "数据调用":
         HStack {
           Button("连接本机 Wind 并验证行情") {
@@ -422,7 +408,7 @@ struct SettingsPane: View {
         Text(error).foregroundStyle(.red)
       }
       Spacer(minLength: 0)
-    }.padding(23).frame(width: 620, height: 460).task {
+    }.padding(23).frame(width: tab == "配置" ? 900 : 620, height: tab == "配置" ? 660 : 460).task {
       do {
         s = try await m.call("settings")
         config = s["config"].string

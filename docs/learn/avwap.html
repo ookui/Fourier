@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>锚定 VWAP</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>锚定 VWAP：从一个事件起，成交的平均价落在哪里</h1>
+<p class="lead">普通均线把每天一视同仁，锚定 VWAP（AVWAP）从一个指定日期起，按成交量加权累计平均价。锚点选在财报、年内高低点这类事件上，曲线就描述“事件之后入场的这批成交”的平均价位。价格回到这条线附近时，常有人加仓或解套，它因此成为支撑或压力的参照。场景要点里，加仓要求收盘在最近财报 AVWAP 上方，跌破它记一条风控警示。</p>
+
+<section>
+<h2>在图上比较几条锚线</h2>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="main" role="img" aria-label="日K线与多条锚定VWAP"></svg></div>
+<div class="ctl"><span class="small mute">观察日</span><input id="day" type="range" aria-label="选择观察日"></div>
+<div class="ctl" id="toggles"></div>
+<p class="small mute" style="margin:6px 0 0">点击K线可加一条自选锚点，对应资产页工具栏的“点选锚点”。</p></div>
+<div class="card rd" id="rd"></div>
+</div>
+<p class="sample">示意数据：同一只合成股票，每季度一次财报，公告时段在盘后、盘前、未知三种之间轮换。计算口径与 engine/analysis.py 的 avwap() 相同。</p>
+</section>
+
+<section>
+<h2>怎么算：典型价按成交量加权，从锚点起累计</h2>
+<div class="two">
+<div>
+<div class="formula">典型价 = (最高 + 最低 + 收盘) ÷ 3
+AVWAP  = Σ(典型价 × 成交量) ÷ Σ(成交量)，Σ 从锚点当天累加到今天
+σ      = 成交量加权的典型价标准差</div>
+<p>成交量大的日子对曲线影响大。锚点之后放量下跌，曲线会被迅速拉低；缩量上涨，曲线只缓慢抬升。成交量和价格都使用前复权数据，拆股不会让曲线跳变。</p>
+<p>右表是最近财报锚点之后的前几个交易日，可以逐行核对。</p>
+</div>
+<div class="card scroll"><table id="calc"></table></div>
+</div>
+</section>
+
+<section>
+<h2>财报锚点从哪一天开始</h2>
+<p>财报对股价的冲击发生在公告后的第一个交易时段。引擎按公告时段确定“反应日”，锚点从反应日开盘起算：</p>
+<div class="three" id="react"></div>
+<p class="small mute" style="margin-top:10px">时段未知时，要等公告日和次日两根K线都收盘才能比较，所以公告当天资产页会显示“等待下一交易日比较跳空”。规则核对页列出每次财报的反应日和选择理由。缺财报日期时可以手工录入，手工记录优先。</p>
+</section>
+
+<section>
+<h2>读图的四个要点</h2>
+<div class="two">
+<ul class="pts">
+<li><b>上方或下方。</b>收盘在线上方，说明锚点之后的成交整体处于盈利；在线下方则整体亏损。资产页的状态标签是“财报锚上方”或“财报锚下方”。</li>
+<li><b>测试。</b>收盘与最近财报 AVWAP 相差不超过 <span class="pv" data-k="test_pct"></span>%，标签变为“测试中”，这时价格正在验证这条线。</li>
+<li><b>回踩收回。</b>当天最低价跌到线的 <span class="pv" data-k="test_pct"></span>% 以内、收盘仍在线上方，记一次“锚回踩收回”。这是加仓场景的触发条件之一。</li>
+<li><b>上穿、下穿。</b>收盘从线下到线上记“上穿”，反之记“下穿”。事件只看最近 <span class="pv" data-k="event_days"></span> 个交易日，只对最近财报和 52 周高点两条锚计算。</li>
+</ul>
+<ul class="pts">
+<li><b>两条锚对照。</b>最近财报锚代表最新一批基本面信息后的成交；52 周高点锚代表高位买入者。价格夹在两线之间时，下方是支撑，上方是解套压力。</li>
+<li><b>σ 带。</b>±1σ、±2σ 描述锚点以来成交价的离散程度。价格贴着 +2σ 运行说明走势过热，跌到 −2σ 说明偏离成本较远。图层菜单中可打开，默认隐藏。</li>
+<li><b>锚点越久，曲线越钝。</b>累计的成交越多，新的一天对平均价影响越小。一年前的锚点几乎是一条平线，参考价值主要在位置而非方向。</li>
+<li><b>它描述成交，不是持仓。</b>锚点之后买入的人有一部分已经卖出，AVWAP 不能还原当前持有人的成本。</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2>在 Fourier 里怎么读</h2>
+<div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
+<tr><td>结论</td><td>以最近财报锚为准的状态标签和一句话：“自某日财报反应日起，加权成本 X，收盘偏离 Y%”。缺财报日期时显示“缺财报日期”。</td></tr>
+<tr><td>指标</td><td>每条锚三项：AVWAP、偏离（%）、距锚点天数。锚点包括最近财报、上次财报、52 周高点、52 周低点、年初、上市首日（本地历史覆盖时）和自定义锚点。上次财报和上市首日默认隐藏。</td></tr>
+<tr><td>规则核对</td><td>最近两次财报的反应日与选择理由。</td></tr>
+<tr><td>首页“财报锚偏离”列</td><td>收盘相对最近财报 AVWAP 的偏离，在“更多列”里打开。</td></tr>
+<tr><td>关键价位梯</td><td>每条锚的当前值都进入价位梯。</td></tr>
+<tr><td>场景要点</td><td>加仓：收盘在最近财报 AVWAP 上方；最近财报 AVWAP 与 SMA50 中位于收盘下方且较近者，作为“回踩加仓参照”；锚回踩收回、锚上穿算加仓触发。风控：收盘跌破最近财报 AVWAP。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>参数</h2>
+<div id="ptab"></div>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>结论依赖锚点。同一天，从不同事件起算可以得到相差两成的价位，引擎因此同时画出多条锚，避免只看一条。</li>
+<li>A 股、港股的财报日期在公开源上常有缺漏，缺了最近财报，加仓和风控里与它有关的条目都显示问号。可以在资产页手工补录。</li>
+<li>指数的成交量口径与个股不同，指数的 AVWAP 更适合看位置关系，不宜与个股的偏离幅度直接比较。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f2, pct, sc, yax, candles, line, canvas, esc} = FX;
+FX.theme('avwap'); FX.chrome('avwap');
+const p = P.avwap, X = FX.data(), s = X.s, n = s.length;
+document.querySelectorAll('.pv').forEach(e => e.textContent = p[e.dataset.k]);
+const COL = {earn: 'var(--page)', prev: 'var(--m-chan_w)', high: 'var(--neg)', low: 'var(--pos)', year: 'var(--m-volume_profile)', custom: 'var(--m-chan_d)'};
+const show = {earn: true, prev: false, high: true, low: true, year: false, custom: true, band: false};
+const dayR = $('day'); dayR.min = 300; dayR.max = n - 1; dayR.value = 700;
+let custom = null, geo = null;
+$('toggles').innerHTML = [['earn', '最近财报'], ['prev', '上次财报'], ['high', '52 周高点'], ['low', '52 周低点'], ['year', '年初'], ['band', '最近财报 ±1σ / ±2σ']].map(([k, l]) => `<label><input type="checkbox" data-k="${k}" ${show[k] ? 'checked' : ''}><i style="display:inline-block;width:12px;height:3px;background:${COL[k] || 'var(--page)'}"></i>${l}</label>`).join('');
+$('toggles').onchange = e => { show[e.target.dataset.k] = e.target.checked; draw(); };
+function list(d) { const a = FX.anchors(d); if (custom != null && custom < d) a.push({k: 'custom', name: '自选锚点', i: custom}); return a; }
+const draw = () => { main(); read(); };
+const main = canvas('main', (W, H) => {
+  const d = +dayR.value, i0 = Math.max(0, d - 300), ml = 4, mr = 44, mt = 12, mb = 18, x = sc(i0 - 0.5, d + 0.5, ml, W - mr), cw = Math.max(1, (W - ml - mr) / (d - i0 + 1) * 0.6);
+  const A = list(d), seg = s.slice(i0, d + 1);
+  let lo = Math.min(...seg.map(k => k.l)), hi = Math.max(...seg.map(k => k.h));
+  const earn = A.find(a => a.k === 'earn');
+  if (show.band && earn) { const c = FX.avwap(earn.i, d); c.m.forEach((m, k) => { lo = Math.min(lo, m - 2 * c.sd[k]); hi = Math.max(hi, m + 2 * c.sd[k]); }); }
+  lo *= 0.97; hi *= 1.02; const y = sc(lo, hi, H - mb, mt);
+  let o = yax(y, lo, hi, W - mr, 4);
+  if (show.band && earn) { const c = FX.avwap(earn.i, d); for (const q of [2, 1]) { let up = '', dn = ''; c.m.forEach((m, k) => { const i = earn.i + k; up += (k ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(m + q * c.sd[k]).toFixed(1); dn = 'L' + x(i).toFixed(1) + ' ' + y(m - q * c.sd[k]).toFixed(1) + dn; }); o += `<path d="${up}${dn}Z" fill="var(--page)" opacity="${q === 2 ? .07 : .1}"/>`; } }
+  o += candles(s, i0, d, x, y, cw);
+  X.earnings.filter(e => e.announce >= i0 && e.announce <= d).forEach(e => o += `<text x="${x(e.announce)}" y="${H - 4}" text-anchor="middle" style="fill:var(--mute)">财</text>`);
+  for (const a of A) {
+    if (!show[a.k] || a.i < i0 - 400) continue;
+    const c = FX.avwap(a.i, d), from = Math.max(a.i, i0);
+    o += `<path d="${line(c.m, from, d, x, y, a.i)}" fill="none" stroke="${COL[a.k]}" stroke-width="2.2"/>`;
+    if (a.i >= i0) o += `<line x1="${x(a.i)}" x2="${x(a.i)}" y1="${mt}" y2="${H - mb}" stroke="${COL[a.k]}" stroke-dasharray="2 3" opacity=".7"/><text x="${x(a.i) + 3}" y="${mt + 12}" style="fill:${COL[a.k]}">${a.name}</text>`;
+    if (a.k === 'earn' || a.k === 'high') for (let i = Math.max(a.i + 1, d - p.event_days + 1); i <= d; i++) { const m = c.m[i - a.i]; if (Math.abs(s[i].l / m - 1) * 100 <= p.test_pct && s[i].c > m) o += `<circle cx="${x(i)}" cy="${y(m)}" r="4" fill="var(--card)" stroke="${COL[a.k]}" stroke-width="2"/>`; }
+  }
+  geo = {x0: ml, x1: W - mr, i0, d};
+  return o;
+});
+function read() {
+  const d = +dayR.value, A = list(d), c = s[d].c;
+  const rows = A.map(a => { const v = FX.avwap(a.i, d).m; const m = v[v.length - 1]; return {a, m, off: (c / m - 1) * 100, age: d - a.i, v}; });
+  const e = rows.find(r => r.a.k === 'earn');
+  let head = '<div class="big" style="color:var(--neu)">缺财报日期</div>';
+  if (e) { const t = Math.abs(e.off) <= p.test_pct; head = `<div class="big" style="color:${t ? 'var(--neu)' : e.off > 0 ? 'var(--pos)' : 'var(--neg)'}">${t ? '测试中' : e.off > 0 ? '财报锚上方' : '财报锚下方'}</div><div class="small mute">自 ${s[e.a.i].t} 财报反应日起，加权成本 ${f2(e.m)}，收盘偏离 ${f2(e.off)}%。</div>`; }
+  const ev = [];
+  for (const r of rows.filter(r => r.a.k === 'earn' || r.a.k === 'high')) for (let i = Math.max(r.a.i + 1, d - p.event_days + 1); i <= d; i++) {
+    const m = r.v[i - r.a.i], m0 = r.v[i - 1 - r.a.i], b = s[i].c - m, a = s[i - 1].c - m0;
+    if (b > 0 && a <= 0) ev.push(s[i].t.slice(5) + ' ' + r.a.name + '锚上穿'); if (b < 0 && a >= 0) ev.push(s[i].t.slice(5) + ' ' + r.a.name + '锚下穿');
+    if (Math.abs(s[i].l / m - 1) * 100 <= p.test_pct && b > 0) ev.push(s[i].t.slice(5) + ' ' + r.a.name + '锚回踩收回');
+  }
+  const earns = A.filter(a => a.e);
+  $('rd').innerHTML = `<div><div class="small mute">${s[d].t} 收盘 ${f2(c)}</div>${head}</div>
+  <div class="scroll"><table><thead><tr><th>锚点</th><th>AVWAP</th><th>偏离</th><th>距锚</th></tr></thead><tbody>${rows.map(r => `<tr><td><i style="display:inline-block;width:10px;height:3px;background:${COL[r.a.k]};vertical-align:middle;margin-right:4px"></i>${r.a.name}</td><td class="n">${f2(r.m)}</td><td class="n">${pct(r.off)}</td><td class="n">${r.age} 日</td></tr>`).join('')}</tbody></table></div>
+  <div class="small">${earns.map(a => `<div><span class="mute">财报反应日 · ${s[a.e.announce].t}：</span>${s[a.i].t}，${a.why}</div>`).join('')}</div>
+  <div class="small"><span class="mute">近 ${p.event_days} 日事件：</span>${ev.length ? ev.join('、') : '无'}</div>`;
+  calc(e ? e.a.i : d - 6, d);
+}
+function calc(a, d) {
+  let pv = 0, v = 0, out = '';
+  for (let i = a; i <= Math.min(d, a + 5); i++) { const k = s[i], tp = (k.h + k.l + k.c) / 3; pv += tp * k.v; v += k.v; out += `<tr><td>${k.t.slice(5)}</td><td class="n">${f2(tp)}</td><td class="n">${(k.v / 1e6).toFixed(2)}</td><td class="n">${(pv / 1e6).toFixed(1)}</td><td class="n">${(v / 1e6).toFixed(2)}</td><td class="n"><b>${f2(pv / v)}</b></td></tr>`; }
+  $('calc').innerHTML = `<thead><tr><th>日期</th><th>典型价</th><th>量（百万）</th><th>累计额</th><th>累计量</th><th>AVWAP</th></tr></thead><tbody>${out}</tbody>`;
+}
+dayR.oninput = draw;
+$('main').addEventListener('click', e => { if (!geo) return; const b = $('main').getBoundingClientRect(); const i = Math.round(geo.i0 + (e.clientX - b.left - geo.x0) / (geo.x1 - geo.x0) * (geo.d - geo.i0)); if (i >= geo.i0 && i < geo.d) { custom = i; draw(); } });
+read();
+
+// 反应日三种情形
+const kinds = [['amc', '盘后公告', '公告当天收盘后才发布，市场在下一交易日开盘反应，锚点取次日。'], ['bmo', '盘前公告', '开盘前发布，当天开盘就反应，锚点取公告日。'], ['unknown', '时段未知', '比较公告日和次日开盘相对前一天收盘的跳空，取绝对跳空更大的一天。']];
+$('react').innerHTML = kinds.map(([k, t, d]) => `<div class="card"><h3>${t}</h3><div class="fig tiny"><svg id="r_${k}"></svg></div><p class="small" style="margin:6px 0 0">${d}</p><p class="small mute" id="rw_${k}" style="margin:4px 0 0"></p></div>`).join('');
+for (const [k] of kinds) {
+  const e = X.earnings.filter(q => q.timing === k).slice(-3)[0], r = FX.reaction(e, n - 1), a = e.announce - 2, b = e.announce + 2;
+  $('rw_' + k).textContent = `示例：公告 ${s[e.announce].t}，反应日 ${s[r.day].t}` + (r.g0 != null ? `（跳空 ${(r.g0 * 100).toFixed(1)}% 对 ${(r.g1 * 100).toFixed(1)}%）` : '');
+  canvas('r_' + k, (W, H) => {
+    const seg = s.slice(a, b + 1), lo = Math.min(...seg.map(q => q.l)) * 0.99, hi = Math.max(...seg.map(q => q.h)) * 1.01, y = sc(lo, hi, H - 18, 6), x = i => (i - a + 0.5) * W / (b - a + 1);
+    let o = `<rect x="${x(r.day) - W / (b - a + 1) / 2}" y="0" width="${W / (b - a + 1)}" height="${H - 16}" fill="var(--page)" opacity=".12"/>`;
+    o += candles(s, a, b, x, y, W / (b - a + 1) * 0.4);
+    o += `<text x="${x(e.announce)}" y="${H - 3}" text-anchor="middle" class="b">公告日</text>`;
+    if (r.day !== e.announce) o += `<text x="${x(r.day)}" y="${H - 3}" text-anchor="middle" style="fill:var(--page)">反应日</text>`;
+    else o += `<text x="${x(r.day)}" y="12" text-anchor="middle" style="fill:var(--page)">反应日</text>`;
+    return o;
+  });
+}
+$('ptab').innerHTML = FX.params('avwap', [['year', '选取 52 周高点、低点锚的交易日窗口'], ['test_pct', '“测试中”和“回踩收回”的距离（%）'], ['event_days', '上穿、下穿、回踩收回事件只看最近几个交易日']]);
+}
+</script>
+</body>
+</html>

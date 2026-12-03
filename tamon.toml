@@ -14,7 +14,7 @@ FUT = ["wind","yfinance"]   # 期货连续合约：Wind 代码如 BTC.CME，公�
 [sources.wind]
 mode = "auto"
 [sync]
-history_start = "2008-01-01"
+history_start = ""   # 留空：从数据源最早可得的日期开始；填 YYYY-MM-DD 则从该日开始
 overlap_days = 5
 price_revision = 0.005
 volume_revision = 0.05

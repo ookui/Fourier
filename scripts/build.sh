@@ -50,6 +50,7 @@ rsync -a --exclude __pycache__ engine/ "$out/Resources/engine/"
 rsync -a --exclude __pycache__ --exclude Image --exclude App --exclude Debug --exclude Script vendor/chanpy/ "$out/Resources/vendor/chanpy/"
 cp tamon.toml "$out/Resources/"
 cp -R docs/methods "$out/Resources/docs/"
+rsync -a docs/learn/ "$out/Resources/learn/"
 codesign --force --sign - --timestamp=none "$stage/Fourier.app"
 codesign --verify --deep --strict "$stage/Fourier.app"
 "$out/Resources/python/bin/python3.12" -BI -c 'import akshare, yfinance, exchange_calendars, sqlite3; from py_mini_racer import MiniRacer; assert MiniRacer().eval("6*7") == 42'

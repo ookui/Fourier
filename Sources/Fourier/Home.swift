@@ -160,7 +160,7 @@ struct HomeView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         titleRow
-        if !m.practice, !m.archive, personalCount == 0 { GettingStarted() }
+        if !m.archive, personalCount == 0 { GettingStarted() }
         if !m.archive { environment }
         listHeader
         table
@@ -174,11 +174,9 @@ struct HomeView: View {
   var titleRow: some View {
     HStack {
       VStack(alignment: .leading, spacing: 5) {
-        Text(m.archive ? "归档资产" : m.group.isEmpty ? "全部资产" : (m.practice && m.group == "历史案例" ? "案例个股" : m.group)).font(.system(size: 29, weight: .semibold))
+        Text(m.archive ? "归档资产" : m.group.isEmpty ? "全部资产" : m.group).font(.system(size: 29, weight: .semibold))
         Text(
-          m.practice
-            ? "历史案例工作区：可在资产页逐日回放，练习判断。"
-            : "\(personalCount) 只自选资产   ·   \(m.rows.filter { !$0["archived"].flag && $0["market"].string == "IDX" }.count) 个指数"
+          "\(personalCount) 只自选资产   ·   \(m.rows.filter { !$0["archived"].flag && $0["market"].string == "IDX" }.count) 个指数"
         ).foregroundStyle(.secondary)
       }
       Spacer()
@@ -188,15 +186,13 @@ struct HomeView: View {
         Label("全部更新", systemImage: "arrow.clockwise")
       }.buttonStyle(TagButtonStyle(tint: m.color("action"), filled: true, raised: true, size: 13))
         .disabled(!m.progress.isEmpty || m.home["readonly"].flag)
-      if !m.practice {
-        Button {
-          m.editRow = J()
-          m.sheet = "add"
-        } label: {
-          Label("添加资产", systemImage: "plus")
-        }.buttonStyle(TagButtonStyle(tint: m.color("action"), filled: true, raised: true, size: 13)).disabled(m.home["readonly"].flag)
-          .help("添加资产（⌘N）")
-      }
+      Button {
+        m.editRow = J()
+        m.sheet = "add"
+      } label: {
+        Label("添加资产", systemImage: "plus")
+      }.buttonStyle(TagButtonStyle(tint: m.color("action"), filled: true, raised: true, size: 13)).disabled(m.home["readonly"].flag)
+        .help("添加资产（⌘N）")
     }
   }
 

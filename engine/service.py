@@ -14,7 +14,7 @@ from engine.studies import ORDER, TITLES, run, adjust, weekly
 from engine.structure import point_changes
 from engine.data.calendar import incomplete_week, latest
 from engine.data.symbols import parse
-from engine.sync import sync
+from engine.sync import sync, wanted
 
 
 def packed(obj):
@@ -76,6 +76,9 @@ def row_notes(store, i, method):
     )
 
 
+CASE_NAMES = {"US:NVDA": "英伟达", "HK:0700": "腾讯控股", "CN:600519.SH": "贵州茅台"}
+
+
 class Service:
     def __init__(self, root, training=False):
         self.s = s = Store(root)
@@ -92,11 +95,52 @@ class Service:
                 )
         if training and not s.readonly:
             self.seed()
+        elif not s.readonly:
+            self.adopt_cases()
+
+    def adopt_cases(self):
+        """Moves the former practice stocks into the personal workspace, once.
+
+        They are added like any asset the user types in: the normal sync downloads the
+        history from the configured sources. Only the bundled announcement dates are
+        copied, since public sources miss several of them. A later deletion is final.
+        """
+        s = self.s
+        if s.one("SELECT value FROM meta WHERE key='cases_adopted'"):
+            return
+        added = []
+        for i, name in CASE_NAMES.items():
+            if not s.one("SELECT id FROM instruments WHERE id=?", (i,)):
+                s.add(i, name=name)
+                added.append(i)
+        self.case_earnings(added)
+        with s.transaction() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO meta VALUES('cases_adopted',?)",
+                (str(pd.Timestamp.now()),),
+            )
+
+    def case_earnings(self, ids=None):
+        cases = json.loads((ROOT / "engine/data/cases/earnings.json").read_text())
+        with self.s.transaction() as db:
+            for i, items in cases.items():
+                if ids is not None and i not in ids:
+                    continue
+                for e in items:
+                    cursor = db.execute(
+                        "INSERT OR IGNORE INTO earnings_events VALUES(?,?,?,?,?,0,0)",
+                        (i, e["period"], e["announce_date"], e["timing"], e["source"]),
+                    )
+                    if cursor.rowcount:
+                        db.execute(
+                            "UPDATE instruments SET revision=revision+1 WHERE id=?",
+                            (i,),
+                        )
 
     def seed(self):
         from engine.data.adapters.providers import normalized
 
-        names = {"US:NVDA": "英伟达", "HK:0700": "腾讯控股", "CN:600519.SH": "贵州茅台"}
+        names = CASE_NAMES
         directory = ROOT / "engine/data/cases"
         manifest = json.loads((directory / "manifest.json").read_text())
         for i, case in manifest.items():
@@ -117,19 +161,7 @@ class Service:
             self.s.commit_bars(
                 i, data, case["source"], True, "教学案例升级", case["profile"]
             )
-        cases = json.loads((directory / "earnings.json").read_text())
-        with self.s.transaction() as db:
-            for i, items in cases.items():
-                for e in items:
-                    cursor = db.execute(
-                        "INSERT OR IGNORE INTO earnings_events VALUES(?,?,?,?,?,0,0)",
-                        (i, e["period"], e["announce_date"], e["timing"], e["source"]),
-                    )
-                    if cursor.rowcount:
-                        db.execute(
-                            "UPDATE instruments SET revision=revision+1 WHERE id=?",
-                            (i,),
-                        )
+        self.case_earnings()
         for row in self.s.rows("SELECT id FROM instruments"):
             self.compute(row["id"])
 
@@ -332,6 +364,7 @@ class Service:
                     row["status"] = (
                         "最新"
                         if (row.get("last_bar_date") or "") >= latest(row["id"], s.cfg)
+                        and not wanted(s, row["id"])[1]
                         else "待更新"
                     )
                 except ValueError:
@@ -346,6 +379,11 @@ class Service:
             training=self.training,
             refresh_minutes=s.cfg["sync"]["refresh_minutes"],
             ui=s.cfg["ui"],
+            # Method parameters for the 指标学习 pages.
+            params={
+                k: s.cfg[k]
+                for k in ("stage", "trend", "avwap", "profile", "chan", "levels", "playbook")
+            },
         )
 
     def detail(self, a):
@@ -601,6 +639,16 @@ class Service:
             self.handle("config", {"text": text})
             s.cfg["ui"]["red_up"] = red
             return {}
+        if op == "config_form":
+            from engine.config_form import form
+
+            return dict(blocks=form(s.cfg), readonly=s.readonly)
+        if op == "config_update":
+            from engine.config_form import apply
+
+            s.writeable()
+            text = apply(current_config_text(s.root / "tamon.toml"), a["changes"])
+            return self.handle("config", {"text": text})
         if op == "config":
             import tomllib
 

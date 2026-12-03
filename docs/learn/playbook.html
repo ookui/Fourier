@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组合使用：场景要点</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>组合使用：场景要点怎样把六种方法放在一起</h1>
+<p class="lead">资产页右侧的“场景要点”不产生新的指标，只把六种方法已有的规则状态和价位，按建仓、加仓、减仓 / 风控三种情形重新排列。阶段分析和趋势模板决定能不能动，AVWAP、成交量分布、缠论通过关键价位梯决定在哪里动、错了在哪里认输。拖动下面的日期，看三张卡片在一只股票的不同阶段怎样变化。</p>
+
+<section>
+<h2>同一天，三种情形各看什么</h2>
+<div class="card"><div class="fig short"><svg id="ctx" role="img" aria-label="价格与阶段背景"></svg></div>
+<div class="ctl"><span class="small mute">观察日</span><input id="day" type="range" aria-label="选择观察日"><span class="small" id="dayT"></span></div></div>
+<div class="three" style="margin-top:14px" id="cards"></div>
+<p class="sample">示意数据：同一只合成股票及其基准。条件与阈值和 engine/playbook.py 相同，取自当前工作区的 [playbook]。示意页不计算缠论，与缠论有关的两条按“近期无卖点”处理，并标为示意。</p>
+</section>
+
+<section>
+<h2>每一条条件来自哪种方法</h2>
+<div class="scroll"><table><thead><tr><th>方法</th><th>建仓（尚未持有）</th><th>加仓（已持有）</th><th>减仓 / 风控（已持有）</th></tr></thead><tbody>
+<tr><td><a href="fourier://stage">阶段与相对强度</a></td><td>周线第 2 阶段（已确认）；相对强度为正；基准不在第 4 阶段</td><td>周线第 2 阶段（已确认）；放量突破、RS 创新高、MRS 上穿 0 算触发</td><td>阶段转为 3 或 4；相对强度转负；基准处于第 4 阶段；MA30 周为第二道防线</td></tr>
+<tr><td><a href="fourier://trend_template">趋势模板</a></td><td>模板 ≥ <span class="pp" data-k="template_min"></span>/8</td><td>模板 ≥ <span class="pp" data-k="template_min"></span>/8；距 SMA50 ≤ <span class="pp" data-k="extended_pct"></span>%；“模板成立”算触发</td><td>模板低于 <span class="pp" data-k="template_weak"></span>/8；收盘跌破 SMA50</td></tr>
+<tr><td><a href="fourier://avwap">锚定 VWAP</a></td><td>经价位梯提供参照价位</td><td>收盘在最近财报 AVWAP 上方；锚上穿、锚回踩收回算触发；回踩加仓参照</td><td>收盘跌破最近财报 AVWAP</td></tr>
+<tr><td><a href="fourier://volume_profile">成交量分布</a></td><td colspan="3">不单独设条件，POC、价值区上下沿和高量节点经价位梯成为参照价位</td></tr>
+<tr><td><a href="fourier://chan">缠论</a></td><td>日线近期无卖点</td><td>已确认的日线买点算触发</td><td>日线或周线近期出现卖点</td></tr>
+<tr><td><a href="fourier://levels">关键价位梯</a></td><td>距下方支撑 ≤ <span class="pp" data-k="risk_max_pct"></span>%；突破参照、回踩参照 · 失效价、次级支撑</td><td>突破加仓参照、加仓后防守位</td><td>第一道防线、上方压力</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>卡片上的结论怎么来的</h2>
+<div class="two">
+<div>
+<h3>建仓、加仓：数成立的条件</h3>
+<ul class="pts small">
+<li>全部成立：<b>条件齐备</b>，正面色。</li>
+<li>只差一项：<b>差 1 项</b>，中性色。</li>
+<li>其余：<b>k/n 项具备</b>，警示色。</li>
+<li>缺少历史或财报日期的条目显示问号，不计入成立数。所有条目都无法判断时显示“资料不足”。</li>
+</ul>
+</div>
+<div>
+<h3>减仓 / 风控：数出现的警示</h3>
+<ul class="pts small">
+<li>没有警示：<b>无警示</b>，正面色。</li>
+<li>一到两项：<b>N 项警示</b>，警示色。</li>
+<li>达到 <span class="pp" data-k="warn_many"></span> 项：同样显示 N 项警示，改用负面色。</li>
+<li>加仓的“近期出现加仓触发”只看近期事件：阶段类看最近 <span class="ps" data-k="event_weeks"></span> 周，其余看最近 5 个交易日。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2>读法建议</h2>
+<ol class="pts">
+<li><b>先确认自己处在哪种情形。</b>三张卡片同时显示，但只有一张与你有关：没持有看建仓，持有看加仓和风控。持有时风控卡片优先，警示没有解除之前，加仓卡片即使齐备也不宜动。</li>
+<li><b>“差 1 项”要看差的是哪一项。</b>差“连续周收盘确认”，等一到两个周收盘即可；差“距下方支撑”，说明位置偏高，可以等回踩到参照价位附近；差“基准不在第 4 阶段”，说明大环境在走弱，个股条件再好也该降低仓位。</li>
+<li><b>警示的分量不同。</b>收盘跌破 SMA50 是短期信号，常在上升趋势中反复出现；阶段转为 3 或 4、周收盘跌破 MA30 周属于趋势层面的变化。前者可以收紧止损，后者对应真正的减仓。</li>
+<li><b>参照价位用来设计订单。</b>失效价和防线决定止损放在哪里，再由止损距离倒推仓位大小，比单纯看“条件齐备”更有用。</li>
+</ol>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>条件之间高度相关：阶段 2、模板高分、收盘在均线上方往往同时成立，也同时失效。“条件齐备”的六项并非六个独立证据。</li>
+<li>场景要点只读技术状态，不含估值、基本面和仓位管理。卡片上的标签描述状态与价位，不是交易指令。</li>
+<li>阈值是经验数值。可以在 tamon.toml 的 [playbook] 里调整，调整后所有资产的卡片一起变化。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f2, pct, sc, line, canvas, esc} = FX;
+FX.theme('summary'); FX.chrome('playbook');
+const pb = P.playbook, X = FX.data(), n = X.cl.length, SC = ['var(--neu)', 'var(--neu)', 'var(--pos)', 'var(--cau)', 'var(--neg)'], NAME = ['待确认', '筑底', '上涨', '做顶', '下跌'];
+document.querySelectorAll('.pp').forEach(e => e.textContent = pb[e.dataset.k]);
+document.querySelectorAll('.ps').forEach(e => e.textContent = P.stage[e.dataset.k]);
+const dayR = $('day'); dayR.min = 300; dayR.max = n - 1; dayR.value = 560;
+const FULL = FX.stage();
+function evaluate(d) {
+  const L = FX.levelsAt(d), c = L.close, S = L.stage, r = S.rows[S.rows.length - 1], T = L.trend, E = FX.stage(d, {bench: true}), er = E.rows[E.rows.length - 1];
+  const score = T.score[d], mrs = r.mrs, sma = T.a[d], earn = L.av.earn, earnPct = earn ? (c / earn.value - 1) * 100 : null;
+  const s1 = L.below[0], s2 = L.below[1], r1 = L.above[0];
+  const stage2 = r.active === 2 && r.candidate === 2, tok = score >= pb.template_min, rsPos = mrs == null ? null : mrs > 0, envOk = er.active !== 4 && er.candidate !== 4;
+  const stLabel = r.active !== r.candidate ? `疑似进入第 ${r.candidate} 阶段` : `第 ${r.active} 阶段 · ${NAME[r.active]}`;
+  const envLabel = er.active !== er.candidate ? `疑似进入第 ${er.candidate} 阶段` : `第 ${er.active} 阶段 · ${NAME[er.active]}`;
+  const wk = S.rows.length - 1, trig = [];
+  S.events.filter(e => e.i > wk - P.stage.event_weeks && ['breakout', 'rs_high', 'mrs_up'].includes(e.type)).forEach(e => trig.push(e.label));
+  T.events.filter(e => e.label === '模板成立' && e.i > d - 5 && e.i <= d).forEach(e => trig.push(e.label));
+  for (const k of ['earn', 'high']) { const a = L.av[k]; if (!a) continue; for (let i = Math.max(a.i + 1, d - 4); i <= d; i++) { const m = a.curve[i - a.i], m0 = a.curve[i - 1 - a.i]; if (X.s[i].c > m && X.s[i - 1].c <= m0) trig.push(a.name + '锚上穿'); if (Math.abs(X.s[i].l / m - 1) * 100 <= P.avwap.test_pct && X.s[i].c > m) trig.push(a.name + '锚回踩收回'); } }
+  const ext = sma ? (c / sma - 1) * 100 : null;
+  const req = ck => { const known = ck.filter(q => q.ok != null), k = known.filter(q => q.ok).length; if (!known.length) return ['资料不足', 'var(--neu)']; if (k === ck.length) return ['条件齐备', 'var(--pos)']; if (k === ck.length - 1) return ['差 1 项', 'var(--neu)']; return [`${k}/${ck.length} 项具备`, 'var(--cau)']; };
+  const warn = ck => { const k = ck.filter(q => q.ok).length; if (!k) return ['无警示', 'var(--pos)']; return [`${k} 项警示`, k >= pb.warn_many ? 'var(--neg)' : 'var(--cau)']; };
+  const entry = [
+    {l: '周线第 2 阶段（已确认）', ok: stage2, v: stLabel},
+    {l: `趋势模板 ≥ ${pb.template_min}/8`, ok: tok, v: score + '/8'},
+    {l: '相对强度为正', ok: rsPos, v: 'MRS ' + f2(mrs)},
+    {l: '基准不在第 4 阶段', ok: envOk, v: envLabel},
+    {l: `距下方支撑 ≤ ${pb.risk_max_pct}%`, ok: s1 ? -s1.distance <= pb.risk_max_pct : null, v: s1 ? `${f2(s1.price)}（${pct(s1.distance)}）` : '下方无参照价位'},
+    {l: '缠论日线近期无卖点', ok: true, v: '示意页按无卖点计'},
+  ];
+  const add = [
+    {l: '周线第 2 阶段（已确认）', ok: stage2, v: stLabel},
+    {l: '收盘在最近财报 AVWAP 上方', ok: earnPct == null ? null : earnPct > 0, v: earn ? `${f2(earn.value)}（${pct(earnPct)}）` : '—'},
+    {l: `趋势模板 ≥ ${pb.template_min}/8`, ok: tok, v: score + '/8'},
+    {l: `距 SMA50 ≤ ${pb.extended_pct}%`, ok: ext == null ? null : ext <= pb.extended_pct, v: `偏离 ${pct(ext)}`},
+    {l: '近期出现加仓触发', ok: trig.length > 0, v: [...new Set(trig)].join('、') || '近期无突破、回踩收回或买点'},
+  ];
+  const reduce = [
+    {l: '周线阶段转为 3 或 4', ok: [3, 4].includes(r.active) || [3, 4].includes(r.candidate), v: stLabel},
+    {l: '收盘跌破 SMA50', ok: c <= sma, v: 'SMA50 ' + f2(sma)},
+    {l: '收盘跌破最近财报 AVWAP', ok: earnPct == null ? null : earnPct < 0, v: earn ? `${f2(earn.value)}（${pct(earnPct)}）` : '—'},
+    {l: `趋势模板低于 ${pb.template_weak}/8`, ok: score < pb.template_weak, v: score + '/8'},
+    {l: '相对强度转负', ok: mrs == null ? null : mrs < 0, v: 'MRS ' + f2(mrs)},
+    {l: '缠论近期出现卖点', ok: false, v: '示意页按无卖点计'},
+    {l: '基准处于第 4 阶段', ok: er.active === 4 || er.candidate === 4, v: envLabel},
+  ];
+  const pull = [[earn && earn.value, '最近财报 AVWAP'], [sma, 'SMA50']].filter(q => q[0] != null && q[0] < c).sort((a, b) => b[0] - a[0])[0];
+  const lv = {
+    entry: [r1 && ['突破参照', r1], s1 && ['回踩参照 · 失效价', s1], s2 && ['次级支撑', s2]],
+    add: [r1 && ['突破加仓参照', r1], pull && ['回踩加仓参照', {price: pull[0], members: [{label: pull[1]}], distance: (pull[0] / c - 1) * 100}], s1 && ['加仓后防守位', s1]],
+    reduce: [s1 && ['第一道防线', s1], ['第二道防线', {price: S.ma[S.ma.length - 1], members: [{label: 'MA' + P.stage.ma_weeks + ' 周'}], distance: (S.ma[S.ma.length - 1] / c - 1) * 100}], r1 && ['上方压力', r1]],
+  };
+  return {c, r, cards: [['entry', '建仓', '尚未持有', entry, req(entry), 'pass'], ['add', '加仓', '已持有、处于上升结构', add, req(add), 'pass'], ['reduce', '减仓 / 风控', '已持有', reduce, warn(reduce), 'warn']], lv};
+}
+const ctx = canvas('ctx', (W, H) => {
+  const d = +dayR.value, x = sc(0, n - 1, 4, W - 8), lo = Math.min(...X.cl) * 0.95, hi = Math.max(...X.cl) * 1.03, y = sc(lo, hi, H - 8, 8), cw = (W - 12) / FULL.w.length;
+  let o = '';
+  FULL.rows.forEach((r, i) => { if (r.active) o += `<rect x="${x(FULL.w[i].start)}" y="0" width="${cw + 0.5}" height="${H}" fill="${SC[r.active]}" opacity=".1"/>`; });
+  o += `<path d="${line(X.cl, 0, n - 1, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="${x(d)}" x2="${x(d)}" y1="0" y2="${H}" stroke="var(--page)" stroke-width="2"/><circle cx="${x(d)}" cy="${y(X.cl[d])}" r="4.5" fill="var(--page)"/>`;
+  return o;
+});
+function cards() {
+  const d = +dayR.value, R = evaluate(d);
+  $('dayT').textContent = `${X.s[d].t} 收盘 ${f2(R.c)}`;
+  const icon = (ok, mode) => ok == null ? '<b class="na">?</b>' : mode === 'warn' ? (ok ? '<b class="no">!</b>' : '<b class="ok">✓</b>') : (ok ? '<b class="ok">✓</b>' : '<b class="no">✕</b>');
+  $('cards').innerHTML = R.cards.map(([k, t, scope, ck, [label, col], mode]) => `<div class="card rd" style="border-top:3px solid var(--sc-${k})">
+    <div><div class="small mute">${t} · ${scope}</div><div class="big" style="color:${col};font-size:22px">${label}</div></div>
+    <ul class="chk">${ck.map(q => `<li>${icon(q.ok, mode)}<span>${q.l}<br><span class="v" style="white-space:normal">${esc(q.v)}</span></span><span></span></li>`).join('')}</ul>
+    <div class="small">${R.lv[k].filter(Boolean).map(([role, g]) => `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--rule);padding-top:4px"><span><span class="mute">${role}</span> ${esc(g.members.map(z => z.label).join(' / '))}</span><b style="white-space:nowrap">${f2(g.price)} <span class="mute" style="font-weight:400">${pct(g.distance)}</span></b></div>`).join('')}</div></div>`).join('');
+}
+const st = document.documentElement.style, scn = FX.UI.scenario_colors || {};
+st.setProperty('--sc-entry', scn.entry || '#2F9E5E'); st.setProperty('--sc-add', scn.add || '#2F6FDB'); st.setProperty('--sc-reduce', scn.reduce || '#E2711D');
+dayR.oninput = () => { ctx(); cards(); };
+cards();
+}
+</script>
+</body>
+</html>

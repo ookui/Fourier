@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>缠论</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>缠论：把K线逐级归并成笔、线段和中枢，再找买卖点</h1>
+<p class="lead">前面几种方法都依赖均线或成交量，缠论只看走势本身的结构。它先去掉K线之间的包含关系，用分型标出局部高低点，连成笔；笔再组成线段，重叠的部分形成中枢；最后比较前后两段走势的力度，判断转折。Fourier 使用开源引擎 chan.py，日线和周线各算一遍。下面用一段示意走势，按八步依次拆开。</p>
+
+<section>
+<h2>八步看懂一段走势</h2>
+<div class="grid">
+<div class="card"><div class="ctl" style="margin:0 0 6px" id="steps"></div><div class="fig tall"><svg id="main" role="img" aria-label="缠论结构示意"></svg></div></div>
+<div class="card rd"><h3 id="stT"></h3><div id="stX" style="font-size:14px"></div></div>
+</div>
+<p class="sample">示意数据：人为设计的一段先跌、背驰、再回升的走势，共 <span id="nbar"></span> 根日K。结构点按设计给出，包含处理和分型由页面按缠论规则实际计算。</p>
+</section>
+
+<section>
+<h2>未确认的笔：最后一笔会随新K线移动</h2>
+<div class="grid">
+<div class="card"><div class="fig"><svg id="live" role="img" aria-label="未确认笔的移动"></svg></div>
+<div class="ctl"><span class="small mute">推进到第</span><input id="liveR" type="range" aria-label="推进K线"><span class="small mute" id="liveN"></span></div></div>
+<div class="card rd" id="liveRd"></div>
+</div>
+<p class="small" style="margin-top:10px">最后一笔的终点要等反方向的分型出现、并且隔开足够的K线才能确认。确认之前，图上这一笔画成虚线，依附在它上面的结构标记带问号，例如 <code>2买?</code>。资产页回放时可以逐根推进，看着它移动；事件页会列出相邻两次计算之间“新出现”和“已消失”的标记。</p>
+</section>
+
+<section>
+<h2>Fourier 识别的六类买卖点</h2>
+<p>配置 <code>bs_type = "<span id="bst"></span>"</code>。图上的标记沿用 chan.py 的写法，数字和字母后面接“买”或“卖”，例如 <code>1买</code>、<code>2s卖</code>、<code>3a买</code>，多个类别重合时用斜杠连接。</p>
+<div class="scroll"><table><thead><tr><th>标记</th><th>名称</th><th>形成条件</th><th>位置与风险</th></tr></thead><tbody>
+<tr><td>1</td><td>一类买卖点</td><td>至少两个同向中枢构成趋势，离开最后一个中枢的一段与前一段相比出现背驰</td><td>位置最好，当下无法确认，风险最高</td></tr>
+<tr><td>1p</td><td>盘整背驰一类点</td><td>只有一个中枢的盘整走势中出现背驰</td><td>同上，力度判断更弱，可靠性更低</td></tr>
+<tr><td>2</td><td>二类买卖点</td><td>一类点之后第一次反向走势结束：买点不创新低，卖点不创新高</td><td>转折已有初步确认，止损可放在一类点外侧</td></tr>
+<tr><td>2s</td><td>类二买卖点</td><td>二类点之后、仍在新中枢内再次出现的不破前低（前高）的回调点</td><td>错过二类点后的替代位置</td></tr>
+<tr><td>3a</td><td>三类买卖点（中枢在一类点之后）</td><td>一类点之后形成新中枢，价格离开中枢后回抽不回到中枢区间</td><td>趋势确认度最高，位置也最高</td></tr>
+<tr><td>3b</td><td>三类买卖点（中枢在一类点之前）</td><td>离开的中枢形成于一类点之前，同样以回抽不进中枢为准</td><td>同上</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>日线和周线两个级别</h2>
+<div class="two">
+<div>
+<p>Fourier 把缠论拆成“缠论 · 日线”和“缠论 · 周线”两个方法，各自独立运行，互不嵌套。日线只取最近 <span class="pv" data-k="daily_window"></span> 根，周线使用全部历史。</p>
+<p>周线上的一笔，往往对应日线上的一个线段甚至更多。周线给出大的结构位置，日线给出具体的买卖点。两者方向一致时，信号更有分量；方向相反时，以周线为背景、日线为节奏。</p>
+</div>
+<div>
+<p>“近期标记”的范围：日线最近 <span class="pv" data-k="recent_daily"></span> 根、周线最近 <span class="pv" data-k="recent_weekly"></span> 根K线内出现的结构标记。场景要点只看近期标记，更早的买卖点不再参与判断。</p>
+<p>结论的颜色：最近标记是已确认的买点且收盘在中枢上方，标为正面色；最近标记是卖点且收盘在中枢下方，已确认为负面色、未确认为警示色；其余为中性。</p>
+</div>
+</div>
+</section>
+
+<section>
+<h2>在 Fourier 里怎么读</h2>
+<div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
+<tr><td>结论</td><td>收盘相对最近中枢的位置：中枢上方、内部、下方或尚无中枢。一句话写明“形态 · 当前笔方向（是否确认）· 最近标记”，形态为上行趋势、下行趋势或盘整。</td></tr>
+<tr><td>形态的判定</td><td>简化口径：比较最近两个同方向中枢，后一个整体高于前一个为上行趋势，整体低于前一个为下行趋势，其余为盘整。</td></tr>
+<tr><td>指标与规则核对</td><td>笔、线段、中枢的数量；“收盘处于中枢上方”，并注明最近中枢区间和是否确认。</td></tr>
+<tr><td>图层</td><td>细折线为笔，粗折线为线段，虚线为未确认；中枢矩形；结构标记；副图为 MACD 柱、DIF、DEA。</td></tr>
+<tr><td>事件</td><td>回放时比较相邻两次计算，列出新出现和已消失的结构标记。</td></tr>
+<tr><td>关键价位梯</td><td>日线、周线最近中枢的上沿和下沿。</td></tr>
+<tr><td>首页</td><td>“缠论 · 日”“缠论 · 周”两列，显示中枢位置和最近标记，在“更多列”里打开。</td></tr>
+<tr><td>场景要点</td><td>建仓：缠论日线近期无卖点。加仓：已确认的日线买点算一种触发。风控：日线或周线近期出现卖点。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>参数</h2>
+<div id="ptab"></div>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>缠论的结论在当下最不确定。一买、一卖出现在走势末端，下一根K线就可能让它消失。用它定止损位，比用它定建仓位更稳妥。</li>
+<li>背驰用 MACD 面积衡量，面积受计算窗口影响。日线只取最近 <span class="pv" data-k="daily_window"></span> 根，窗口起点不同，最早几个中枢和标记可能不同。</li>
+<li>不同的缠论软件在笔、线段的细节上有分歧。Fourier 固定使用 chan.py 的上游默认语义，与其他软件对照时，个别结构点对不上属于正常现象。</li>
+<li>成交稀薄、频繁跳空的品种，包含关系和分型会被跳空打乱，结构的参考价值下降。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f2, sc, yax, candles, canvas} = FX;
+FX.theme('chan_d'); FX.chrome('chan');
+const p = P.chan;
+document.querySelectorAll('.pv').forEach(e => e.textContent = p[e.dataset.k]);
+$('bst').textContent = p.bs_type;
+// ---------- 示意走势 ----------
+const CP = [100, 86, 93, 84, 91, 72, 79, 70, 77, 66, 76, 70, 78, 73, 88, 80, 95], CL = [7, 6, 7, 6, 8, 6, 7, 6, 10, 7, 6, 7, 6, 8, 6, 8];
+function gen(cp, cl, seed) {
+  const r = FX.rng(seed), bars = [{o: cp[0] + 0.6, h: cp[0], l: cp[0] - 1.2, c: cp[0] - 0.8}], piv = [0];
+  for (let b = 0; b < cl.length; b++) {
+    const a = cp[b], z = cp[b + 1], m = cl[b], lo = Math.min(a, z), hi = Math.max(a, z); let pc = bars[bars.length - 1].c;
+    for (let k = 1; k <= m; k++) {
+      const f = k / m, tgt = a + (z - a) * (f * 0.85 + 0.15 * Math.sin(f * Math.PI / 2));
+      let c = k === m ? z + (z > a ? -1 : 1) * Math.abs(z - a) * 0.12 : tgt + r.n() * Math.abs(z - a) * 0.05, o = pc;
+      let h = Math.min(Math.max(o, c) + r.u() * 0.6, hi), l = Math.max(Math.min(o, c) - r.u() * 0.6, lo);
+      if (k === m) { if (z > a) h = z; else l = z; } else { if (z > a) h = Math.min(h, z - 0.15); else l = Math.max(l, z + 0.15); }
+      o = Math.min(Math.max(o, l), h); c = Math.min(Math.max(c, l), h); bars.push({o, h, l, c}); pc = c;
+    }
+    piv.push(bars.length - 1);
+  }
+  return {bars, piv};
+}
+const {bars: B, piv: PV} = gen(CP, CL, 4242), N = B.length;
+$('nbar').textContent = N;
+/** 包含处理：相邻两根有包含关系就合并；方向取合并前的走势方向。 */
+function merge(bars) {
+  const m = [];
+  bars.forEach((b, i) => {
+    const last = m[m.length - 1];
+    if (last && ((b.h <= last.h && b.l >= last.l) || (b.h >= last.h && b.l <= last.l))) {
+      const up = m.length > 1 ? last.h > m[m.length - 2].h : true;
+      if (up) { last.h = Math.max(last.h, b.h); last.l = Math.max(last.l, b.l); } else { last.h = Math.min(last.h, b.h); last.l = Math.min(last.l, b.l); }
+      last.i1 = i; last.n++;
+    } else m.push({h: b.h, l: b.l, i0: i, i1: i, n: 1});
+  });
+  return m;
+}
+const M = merge(B);
+const FR = [];
+for (let k = 1; k < M.length - 1; k++) {
+  if (M[k].h > M[k - 1].h && M[k].h > M[k + 1].h) FR.push({k, top: true});
+  if (M[k].l < M[k - 1].l && M[k].l < M[k + 1].l) FR.push({k, top: false});
+}
+const mk = i => M.findIndex(q => i >= q.i0 && i <= q.i1);
+const spans = PV.slice(1).map((v, j) => mk(v) - mk(PV[j]));
+const ZS = [[1, 2, 3], [5, 6, 7], [10, 11, 12]].map(ix => { const rg = ix.map(b => [Math.min(CP[b], CP[b + 1]), Math.max(CP[b], CP[b + 1])]); return {b0: ix[0], b1: ix[2], zd: Math.max(...rg.map(x => x[0])), zg: Math.min(...rg.map(x => x[1])), up: CP[ix[0] + 1] > CP[ix[0]]}; });
+const cl = B.map(b => b.c), ema = n => { const k = 2 / (n + 1); let e = cl[0]; return cl.map(x => e = x * k + e * (1 - k)); };
+const e12 = ema(12), e26 = ema(26), dif = e12.map((x, i) => x - e26[i]); let de = dif[0]; const dea = dif.map(x => de = x * 0.2 + de * 0.8), hist = dif.map((x, i) => 2 * (x - dea[i]));
+const area = b => { let s = 0; for (let i = PV[b] + 1; i <= PV[b + 1]; i++) if (hist[i] < 0) s -= hist[i]; return s; };
+const a1 = area(4), a2 = area(8);
+const merged = B.length - M.length, multi = M.filter(q => q.n > 1).length;
+const tops = FR.filter(f => f.top).length, bots = FR.length - tops;
+const STEPS = [
+  ['K线', '原始K线', `<p>这是 ${N} 根日K：先下跌，止跌后回升。直接看K线，说不清它走了几段、哪里是转折。</p><p>缠论的第一件事是给走势分层：K线 → 笔 → 线段 → 中枢。每一层都有明确的规则，同一组K线交给同一个引擎，结果相同。</p>`],
+  ['包含处理', '第 1 步：包含处理', `<p>相邻两根K线，如果一根的最高价和最低价都落在另一根之内，称为包含。包含关系不改变方向，只是噪音，要合并成一根：</p><ul class="pts small"><li>上涨途中：取两根中较高的高点和较高的低点。</li><li>下跌途中：取两根中较低的高点和较低的低点。</li></ul><p>图中方框是合并后的K线。这段走势有 ${merged} 根K线被合并进前一根，形成 ${multi} 个合并块，剩下 ${M.length} 根。之后的分型、笔都在合并后的K线上计算。</p>`],
+  ['分型', '第 2 步：分型', `<p>合并后的连续三根K线中，中间一根的高点最高、低点也最高，叫顶分型；高点最低、低点也最低，叫底分型。分型就是局部的高点和低点。</p><p>这里找到 ${tops} 个顶分型、${bots} 个底分型，图中分别用向下和向上的三角标出。数量明显多于真正的转折点，下一步要筛选。</p>`],
+  ['笔', '第 3 步：笔', `<p>相邻的一个顶分型和一个底分型，中间隔开足够多的K线，才能连成一笔。Fourier 使用严格笔：两个分型中心之间至少相隔 4 根合并后的K线，含首尾共 5 根。</p><p>距离不够、或者被更高的顶、更低的底取代的分型被舍去。这段走势最后连成 ${CL.length} 笔，最短的一笔跨 ${Math.min(...spans)} 根合并后K线。一笔就是一段最小的完整上涨或下跌。</p>`],
+  ['线段', '第 4 步：线段', `<p>至少三笔、并且前三笔有重叠，可以构成一个线段。线段延续到被反方向的走势破坏为止，判断用的是“特征序列”，细节较多，交给引擎计算即可。</p><p>这里是一个下跌线段（前 9 笔）和一个上涨线段（后 7 笔）。图上粗线是线段，细线是笔。线段是比笔大一级的走势。</p>`],
+  ['中枢', '第 5 步：中枢', `<p>连续三笔的价格区间有重叠，重叠部分就是中枢：上沿 ZG 取三笔高点中的最低值，下沿 ZD 取三笔低点中的最高值。中枢是多空力量暂时平衡的区域。</p><p>中枢 A [${ZS[0].zd}, ${ZS[0].zg}]、中枢 B [${ZS[1].zd}, ${ZS[1].zg}] 都由向上的笔开始，B 整体低于 A，两个同向中枢构成下跌趋势。中枢 C [${ZS[2].zd}, ${ZS[2].zg}] 由向下的笔开始，与 B 方向不同，按 Fourier 的简化判定，此时形态为盘整。</p>`],
+  ['背驰', '第 6 步：背驰', `<p>趋势里，比较离开最后一个中枢的那段走势和前一段同向走势的力度。这里比较离开中枢 A 的下跌（第 5 笔）和离开中枢 B 的下跌（第 9 笔），用 MACD 绿柱面积衡量。</p><p>前一段面积 <b>${f2(a1)}</b>，后一段只有 <b>${f2(a2)}</b>，约为前者的 ${Math.round(a2 / a1 * 100)}%。价格创了新低，下跌的力度却明显衰减，这就是趋势背驰。</p>`],
+  ['买卖点', '第 7 步：买卖点', `<p><b>1买</b>：下跌趋势背驰后的最低点 ${CP[9]}。位置最好，在当下无法确认。</p><p><b>2买</b>：1买之后第一次回调，低点 ${CP[11]} 没有跌破 ${CP[9]}。止损可以放在 1买 下方。</p><p><b>3a买</b>：价格向上离开 1买 之后形成的中枢 C，回抽低点 ${CP[15]} 高于上沿 ${ZS[2].zg}，没有回到中枢内。确认度最高，位置也最高。</p><p>卖点与买点对称。此刻收盘在中枢 C 上方，最近标记是已确认的买点，资产页会把结论标为正面色。</p>`],
+];
+let st = 1;
+$('steps').innerHTML = STEPS.map((q, i) => `<button type="button" data-s="${i}">${i}. ${q[0]}</button>`).join('');
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b) { st = +b.dataset.s; show(); } };
+function show() { $('steps').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === st)); $('stT').textContent = STEPS[st][1]; $('stX').innerHTML = STEPS[st][2]; main(); }
+const main = canvas('main', (W, H) => {
+  const ml = 4, mr = 44, mt = 14, mb = 6, mh = (H - mt - mb) * 0.2, pB = H - mb - mh - 14, x = sc(-1, N, ml, W - mr), cw = Math.max(1.5, (W - ml - mr) / N * 0.6), y = sc(62, 103, pB, mt);
+  let o = yax(y, 62, 103, W - mr, 4);
+  o += `<g opacity="${st >= 3 ? .3 : st === 1 ? .55 : 1}">${candles(B, 0, N - 1, x, y, cw)}</g>`;
+  if (st === 1 || st === 2) M.forEach(q => { if (st === 1 && q.n === 1) return; o += `<rect x="${x(q.i0) - cw / 2 - 1}" y="${y(q.h)}" width="${x(q.i1) - x(q.i0) + cw + 2}" height="${Math.max(1, y(q.l) - y(q.h))}" fill="none" stroke="${q.n > 1 ? 'var(--page)' : 'var(--s1)'}" stroke-width="${q.n > 1 ? 1.6 : 0.8}" rx="1.5"/>`; });
+  if (st === 2) FR.forEach(f => { const q = M[f.k], cx = (x(q.i0) + x(q.i1)) / 2; o += f.top ? `<path d="M${cx - 4} ${y(q.h) - 9}h8l-4 6z" fill="var(--neg)"/>` : `<path d="M${cx - 4} ${y(q.l) + 9}h8l-4 -6z" fill="var(--pos)"/>`; });
+  if (st >= 5) ZS.forEach((z, k) => { const x0 = x(PV[z.b0]), x1 = x(PV[z.b1 + 1]), right = k === 1; o += `<rect x="${x0}" y="${y(z.zg)}" width="${x1 - x0}" height="${y(z.zd) - y(z.zg)}" fill="var(--cau)" opacity=".16" stroke="var(--cau)" stroke-width="1.4"/><text x="${right ? x1 - 4 : x0 + 4}" text-anchor="${right ? 'end' : 'start'}" y="${y(z.zg) - 6}" class="b" style="fill:var(--cau)">中枢 ${'ABC'[k]}</text>`; });
+  if (st >= 3) {
+    let d = ''; PV.forEach((v, i) => d += (i ? 'L' : 'M') + x(v) + ' ' + y(CP[i]));
+    o += `<path d="${d}" fill="none" stroke="var(--page)" stroke-width="${st >= 4 ? 1.3 : 2}"/>`;
+    if (st === 3) PV.forEach((v, i) => { const top = i === 0 || CP[i] > CP[i - 1]; o += top ? `<path d="M${x(v) - 4} ${y(CP[i]) - 10}h8l-4 6z" fill="var(--neg)"/>` : `<path d="M${x(v) - 4} ${y(CP[i]) + 10}h8l-4 -6z" fill="var(--pos)"/>`; });
+    if (st >= 4) o += `<path d="M${x(PV[0])} ${y(CP[0])}L${x(PV[9])} ${y(CP[9])}L${x(PV[16])} ${y(CP[16])}" fill="none" stroke="var(--ink)" stroke-width="3" opacity=".55"/>`;
+    if (st >= 6) [4, 8].forEach(b => o += `<line x1="${x(PV[b])}" y1="${y(CP[b])}" x2="${x(PV[b + 1])}" y2="${y(CP[b + 1])}" stroke="var(--neg)" stroke-width="5" opacity=".7"/>`);
+  }
+  if (st >= 7) [[9, '1买'], [11, '2买'], [15, '3a买']].forEach(([i, l]) => o += `<circle cx="${x(PV[i])}" cy="${y(CP[i])}" r="5" fill="var(--pos)"/><text x="${x(PV[i])}" y="${y(CP[i]) + 22}" text-anchor="middle" class="b" style="fill:var(--pos)">${l}</text>`);
+  const hm = Math.max(...hist.map(Math.abs)), mT = pB + 14, mid = mT + mh / 2, yh = v => mid - v / hm * mh / 2;
+  o += `<line x1="0" x2="${W - mr}" y1="${mid}" y2="${mid}" stroke="var(--rule)"/><text x="${W - mr + 4}" y="${mid + 4}">MACD</text>`;
+  hist.forEach((v, i) => { const hl = st >= 6 && v < 0 && ((i > PV[4] && i <= PV[5]) || (i > PV[8] && i <= PV[9])); o += `<rect x="${x(i) - cw / 2}" y="${Math.min(mid, yh(v))}" width="${cw}" height="${Math.abs(yh(v) - mid)}" fill="${v >= 0 ? 'var(--up)' : 'var(--dn)'}" opacity="${st >= 6 ? (hl ? 1 : .2) : .6}"/>`; });
+  if (st >= 6) o += `<text x="${x((PV[4] + PV[5]) / 2)}" y="${mT + mh + 4}" text-anchor="middle" class="b">面积 ${f2(a1)}</text><text x="${x((PV[8] + PV[9]) / 2)}" y="${mT + mh + 4}" text-anchor="middle" class="b">面积 ${f2(a2)}</text>`;
+  return o;
+});
+show();
+
+// ---------- 未确认的笔 ----------
+const LP = [96, 110, 101, 104, 98, 107], LL = [8, 5, 2, 3, 6];
+const {bars: LB, piv: LV} = gen(LP, LL, 99), LN = LB.length;
+const liveR = $('liveR'); liveR.min = LV[1] + 2; liveR.max = LN - 1; liveR.value = LV[2] + 1;
+function liveState(nn) {
+  let low = LV[1] + 1; for (let i = LV[1] + 1; i <= nn; i++) if (LB[i].l < LB[low].l) low = i;
+  const confirmed = nn >= LV[4] + 4 && Math.max(...LB.slice(LV[4] + 1, nn + 1).map(b => b.h)) > LB[LV[3]].h && low === LV[4];
+  return {low, confirmed};
+}
+const live = canvas('live', (W, H) => {
+  const nn = +liveR.value, {low, confirmed} = liveState(nn), ml = 4, mr = 44, x = sc(-1, LN, ml, W - mr), y = sc(94, 112, H - 14, 12), cw = Math.max(2, (W - ml - mr) / LN * 0.6);
+  let o = yax(y, 94, 112, W - mr, 3) + candles(LB, 0, nn, x, y, cw);
+  o += `<path d="M${x(LV[0])} ${y(LP[0])}L${x(LV[1])} ${y(LP[1])}" stroke="var(--page)" stroke-width="2" fill="none"/>`;
+  o += `<path d="M${x(LV[1])} ${y(LP[1])}L${x(low)} ${y(LB[low].l)}" stroke="var(--page)" stroke-width="2" fill="none" ${confirmed ? '' : 'stroke-dasharray="5 4"'}/>`;
+  o += `<circle cx="${x(low)}" cy="${y(LB[low].l)}" r="4.5" fill="${confirmed ? 'var(--page)' : 'var(--card)'}" stroke="var(--page)" stroke-width="2"/><text x="${x(low)}" y="${y(LB[low].l) + 20}" text-anchor="middle" class="b">${confirmed ? '笔终点' : '暂定终点?'}</text>`;
+  if (confirmed) o += `<path d="M${x(low)} ${y(LB[low].l)}L${x(nn)} ${y(LB[nn].c)}" stroke="var(--page)" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>`;
+  return o;
+});
+function liveRead() {
+  const nn = +liveR.value, {low, confirmed} = liveState(nn), first = LV[2];
+  $('liveN').textContent = `${nn + 1} 根`;
+  const moved = low !== first && nn >= LV[4];
+  $('liveRd').innerHTML = `<div><div class="small mute">当前笔</div><div class="big" style="color:${confirmed ? 'var(--pos)' : 'var(--cau)'}">向下${confirmed ? '（已确认）' : '（未确认）'}</div></div>
+  <div class="kv"><span>笔的起点</span><span>${f2(LP[1])}</span><span>${confirmed ? '笔的终点' : '暂定终点'}</span><span>${f2(LB[low].l)}</span></div>
+  <div class="act">${confirmed ? '反弹已越过前一个反弹高点，并且与低点隔开足够的K线，这一笔确认结束，终点不再移动。' : moved ? '价格跌破了先前的暂定低点，终点随之下移。之前挂在旧终点上的买点标记会被标为“已消失”。' : '价格出现了一个低点，但反弹还没有形成足够远的顶分型。这个低点只是暂定终点，继续推进看看。'}</div>`;
+}
+liveR.oninput = () => { live(); liveRead(); };
+liveRead();
+$('ptab').innerHTML = FX.params('chan', [['bi_strict', '严格笔：两分型中心至少相隔 4 根合并后K线'], ['bs_type', '识别的买卖点类别'], ['daily_window', '日线参与计算的最近K线数'], ['recent_daily', '日线“近期标记”的K线数'], ['recent_weekly', '周线“近期标记”的K线数']]);
+}
+</script>
+</body>
+</html>

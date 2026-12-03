@@ -6,7 +6,11 @@ from engine.data.symbols import symbols
 
 @lru_cache(maxsize=12)
 def calendar(name):
-    return xc.get_calendar(name)
+    """The exchange calendar from its earliest supported session (exchange_calendars
+    otherwise starts 20 years back, and bars before that would be dropped)."""
+    lo = xc.get_calendar(name).bound_min()
+    floor = pd.Timestamp("1900-01-01")
+    return xc.get_calendar(name, start=max(lo, floor) if lo is not None else floor)
 
 
 def latest(inst, cfg, now=None):

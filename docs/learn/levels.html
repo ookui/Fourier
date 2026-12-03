@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>关键价位梯</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>关键价位梯：把各方法给出的价位合并成一张支撑阻力表</h1>
+<p class="lead">阶段分析给出周均线，趋势模板给出日均线和年内高低点，锚定 VWAP 给出几条成本线，成交量分布给出 POC 和价值区，缠论给出中枢上下沿。价位梯把这些价格排在一起，把相距不足 <b class="pv" data-k="merge_pct"></b>% 的合并成一组。几种方法同时指向的价位，比单一方法给出的价位更值得关注。场景要点里所有的参照价位、失效价和防线，都从这张表里取。</p>
+
+<section>
+<h2>开关来源，看价位怎样汇合</h2>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="main" role="img" aria-label="近期价格与合并后的价位梯"></svg></div>
+<div class="ctl"><span class="small mute">观察日</span><input id="day" type="range" aria-label="选择观察日"></div>
+<div class="ctl" id="src"></div>
+<div class="ctl"><span class="small mute">按场景标注</span><span class="seg" id="role"></span></div></div>
+<div class="card rd" id="rd"></div>
+</div>
+<p class="sample">示意数据：同一只合成股票。合并规则与 engine/studies.py 相同。示意页不含缠论，Fourier 中日线、周线最近中枢的上下沿也会进入价位梯。</p>
+</section>
+
+<section>
+<h2>合并规则：按价格排序，同侧相距不足 <span class="pv" data-k="merge_pct"></span>% 归为一组</h2>
+<div class="two">
+<div>
+<ol class="pts">
+<li>收集所有方法报告的价位，从低到高排序。</li>
+<li>依次检查每个价位：与当前组<b>第一个（最低的）成员</b>相差不足 <span class="pv" data-k="merge_pct"></span>%，并且与它位于收盘价的同一侧，就并入这一组；否则另起一组。</li>
+<li>每组的展示价取组内<b>最接近收盘价</b>的成员，并保留全部来源。支撑组展示的是最高的成员，阻力组展示的是最低的成员，对应价格最先碰到的那条线。</li>
+<li>距离 = 展示价 ÷ 收盘价 − 1。负数在收盘下方，是支撑；正数在上方，是阻力。资产页列出两侧最近的 <span class="pv" data-k="nearby"></span> 组。</li>
+</ol>
+<p class="small mute" style="margin-top:10px">“同侧”这一条保证一组价位不会跨过收盘价。即使两条线只差 0.5%，只要一条在收盘上方、一条在下方，也分成两组，一个算支撑、一个算阻力。</p>
+</div>
+<div class="card scroll"><table id="raw"></table></div>
+</div>
+</section>
+
+<section>
+<h2>价位在场景要点里的角色</h2>
+<div class="scroll"><table><thead><tr><th>场景</th><th>角色</th><th>取哪一组</th><th>含义</th></tr></thead><tbody>
+<tr><td>建仓</td><td>突破参照</td><td>上方最近一组</td><td>收盘站上此位为突破</td></tr>
+<tr><td></td><td>回踩参照 · 失效价</td><td>下方最近一组</td><td>回踩到这里附近是参照；收盘跌破，建仓依据失效</td></tr>
+<tr><td></td><td>次级支撑</td><td>下方第二组</td><td>失效价下方的下一参照</td></tr>
+<tr><td></td><td>条件：距下方支撑 ≤ <span class="pp" data-k="risk_max_pct"></span>%</td><td>下方最近一组</td><td>离失效价太远，止损空间过大，建仓条件不成立</td></tr>
+<tr><td>加仓</td><td>突破加仓参照</td><td>上方最近一组</td><td>收盘站上此位为突破</td></tr>
+<tr><td></td><td>回踩加仓参照</td><td>最近财报 AVWAP 与 SMA50 中，在收盘下方且较近者</td><td>回踩到这里并收回为参照</td></tr>
+<tr><td></td><td>加仓后防守位</td><td>下方最近一组</td><td>收盘跌破，加仓依据失效</td></tr>
+<tr><td>减仓 / 风控</td><td>第一道防线</td><td>下方最近一组</td><td>收盘跌破后看第二道防线</td></tr>
+<tr><td></td><td>第二道防线</td><td>MA30 周（阶段分析的均线）</td><td>周收盘跌破，第 2 阶段结束的条件之一</td></tr>
+<tr><td></td><td>上方压力</td><td>上方最近一组</td><td>反弹到这里为上方参照</td></tr>
+</tbody></table></div>
+<p class="small mute" style="margin-top:8px">这些价位以虚线画在资产页的K线图上。鼠标移到场景要点里的某个价位，图中对应的线会突出显示。</p>
+</section>
+
+<section>
+<h2>读图要点</h2>
+<ul class="pts">
+<li><b>成员越多，越要重视。</b>一组里有均线、AVWAP 和 POC 同时出现，说明不同口径的成本都集中在这里。挂单、止损优先放在这类汇合区附近：支撑汇合区下方一点放止损，阻力汇合区下方一点分批减仓。</li>
+<li><b>距离决定风险。</b>下方最近支撑离收盘 3%，意味着止损只需承担 3%；离 12%，同样的仓位要承担四倍的回撤。这就是建仓条件里“距下方支撑 ≤ <span class="pp" data-k="risk_max_pct"></span>%”的来由。</li>
+<li><b>价位会移动。</b>均线和 AVWAP 每天都在变，POC 随窗口滚动，中枢会被新结构取代。昨天的支撑今天可能已经上移，回放时可以看到它们的轨迹。</li>
+<li><b>空白区间。</b>两组价位之间相距很远，说明这一段缺少成本参照，价格进入后容易走得快。</li>
+</ul>
+</section>
+
+<section>
+<h2>在 Fourier 里怎么读</h2>
+<div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
+<tr><td>结论</td><td>“N 组价位”，按收盘上下分组，相近价位合并，保留来源。</td></tr>
+<tr><td>指标</td><td>两侧最近 <span class="pv" data-k="nearby"></span> 组的名称和价格。名称是组内各成员用“ / ”连接。</td></tr>
+<tr><td>图层</td><td>每组一条水平线。图层菜单可以单独关闭价位线。</td></tr>
+<tr><td>首页“下方支撑”列</td><td>下方最近一组的价格和距离。</td></tr>
+<tr><td>综合摘要</td><td>“下方最近参照 X（−Y%）”。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>参数</h2>
+<div id="ptab"></div>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>各来源同等对待，没有按重要性加权。一条 10 周均线和一个财报 AVWAP 在表里的分量相同，判断轻重仍要靠成员的构成。</li>
+<li>合并以组内最低成员为基准，一组最宽可接近 <span class="pv" data-k="merge_pct"></span>%。价格密集时，相邻两组之间可能只隔一点点。</li>
+<li>价位来自已有方法，方法本身的局限会传递过来，例如缺财报日期时少了财报锚。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f2, pct, sc, line, canvas, esc} = FX;
+FX.theme('levels'); FX.chrome('levels');
+const X = FX.data(), n = X.cl.length;
+document.querySelectorAll('.pv').forEach(e => e.textContent = P.levels[e.dataset.k]);
+document.querySelectorAll('.pp').forEach(e => e.textContent = P.playbook[e.dataset.k]);
+const SRC = [['stage', '阶段（周均线）'], ['trend', '趋势模板'], ['avwap', '锚定 VWAP'], ['profile', '成交量分布']];
+const MCOL = {stage: 'var(--m-stage)', trend_template: 'var(--m-trend_template)', avwap: 'var(--m-avwap)', volume_profile: 'var(--m-volume_profile)'};
+const on = {stage: true, trend: true, avwap: true, profile: true};
+let role = 'entry';
+const dayR = $('day'); dayR.min = 300; dayR.max = n - 1; dayR.value = 620;
+$('src').innerHTML = '<span class="small mute">来源</span>' + SRC.map(([k, l]) => `<label><input type="checkbox" data-k="${k}" checked>${l}</label>`).join('');
+$('src').onchange = e => { on[e.target.dataset.k] = e.target.checked; draw(); };
+$('role').innerHTML = [['entry', '建仓'], ['add', '加仓'], ['reduce', '风控'], ['none', '不标']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
+$('role').onclick = e => { const b = e.target.closest('button'); if (b) { role = b.dataset.k; draw(); } };
+function roles(L) {
+  const s1 = L.below[0], s2 = L.below[1], r1 = L.above[0], out = [];
+  if (role === 'entry') { if (r1) out.push([r1.price, '突破参照']); if (s1) out.push([s1.price, '回踩参照 · 失效价']); if (s2) out.push([s2.price, '次级支撑']); }
+  if (role === 'add') {
+    if (r1) out.push([r1.price, '突破加仓参照']);
+    const pull = [[L.av.earn && L.av.earn.value, '最近财报 AVWAP'], [L.trend.a[L.d], 'SMA' + P.trend.fast]].filter(q => q[0] != null && q[0] < L.close).sort((a, b) => b[0] - a[0])[0];
+    if (pull) out.push([pull[0], '回踩加仓参照（' + pull[1] + '）']);
+    if (s1) out.push([s1.price, '加仓后防守位']);
+  }
+  if (role === 'reduce') { if (s1) out.push([s1.price, '第一道防线']); out.push([L.stage.ma[L.stage.ma.length - 1], '第二道防线（MA' + P.stage.ma_weeks + ' 周）']); if (r1) out.push([r1.price, '上方压力']); }
+  return out;
+}
+const draw = () => { $('role').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === role)); main(); read(); };
+const main = canvas('main', (W, H) => {
+  const d = +dayR.value, L = FX.levelsAt(d, on), c = L.close, i0 = Math.max(0, d - 160), lab = W < 620 ? 120 : 230, ml = 4, mr = lab + 10, mt = 12, mb = 12, x = sc(i0, d, ml, W - mr - 30);
+  const vis = L.groups.filter(g => g.price > c * 0.6 && g.price < c * 1.45);
+  const ps = vis.map(g => g.price).concat(X.cl.slice(i0, d + 1)), lo = Math.min(...ps) * 0.97, hi = Math.max(...ps) * 1.03, y = sc(lo, hi, H - mb, mt);
+  let o = `<path d="${line(X.cl, i0, d, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1.4" opacity=".8"/>`;
+  const sorted = vis.slice().sort((a, b) => b.price - a.price); let last = -99;
+  const ty = sorted.map(g => { let v = y(g.price) + 4; if (v < last + 16) v = last + 16; last = v; return v; });
+  sorted.forEach((g, k) => {
+    const col = g.price > c ? 'var(--neg)' : 'var(--pos)', w = 1.2 + 2.2 * (g.members.length - 1), many = g.members.length > 1;
+    const nm = g.members.map(z => z.label.replace(' AVWAP', '锚')).join(' + ');
+    o += `<line x1="${ml}" x2="${W - mr + 2}" y1="${y(g.price)}" y2="${y(g.price)}" stroke="${col}" stroke-width="${w}" opacity="${many ? .95 : .55}"/><path d="M${W - mr + 2} ${y(g.price)}L${W - mr + 8} ${ty[k] - 4}" stroke="${col}" fill="none"/>`;
+    o += `<text x="${W - mr + 10}" y="${ty[k]}" style="fill:${col}" class="${many ? 'b' : ''}">${f2(g.price)} ${W < 620 ? (many ? '×' + g.members.length : '') : esc(nm.length > 18 ? nm.slice(0, 17) + '…' : nm)}</text>`;
+  });
+  roles(L).forEach(([pz, t]) => { if (pz < lo || pz > hi) return; o += `<line x1="${ml}" x2="${x(d)}" y1="${y(pz)}" y2="${y(pz)}" stroke="var(--page)" stroke-dasharray="6 4" stroke-width="1.4"/><text x="${ml + 6}" y="${y(pz) - 5}" class="b" style="fill:var(--page)">${t}</text>`; });
+  o += `<circle cx="${x(d)}" cy="${y(c)}" r="4.5" fill="var(--ink)"/><text x="${x(d) - 8}" y="${y(c) + 18}" text-anchor="end" class="b">收盘 ${f2(c)}</text>`;
+  return o;
+});
+function read() {
+  const d = +dayR.value, L = FX.levelsAt(d, on), c = L.close, nb = P.levels.nearby;
+  const row = (g, col) => `<div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:13.5px"><b style="color:${col};font-variant-numeric:tabular-nums">${f2(g.price)}</b><span>${g.members.map(z => `<span class="chip" style="border-left:3px solid ${MCOL[z.source]}">${esc(z.label)}</span>`).join('')}</span><span class="mute" style="white-space:nowrap">${pct(g.distance)}</span></div>`;
+  const s1 = L.below[0], risk = s1 ? -s1.distance : null;
+  $('rd').innerHTML = `<div><div class="small mute">${X.s[d].t} 收盘</div><div class="big">${f2(c)}</div><div class="small mute">${L.items.length} 个价位合并为 ${L.groups.length} 组</div></div>
+  <div><h3 style="color:var(--neg)">上方阻力（最近 ${nb} 组）</h3>${L.above.slice(0, nb).map(g => row(g, 'var(--neg)')).join('') || '<span class="small mute">上方没有价位</span>'}</div>
+  <div><h3 style="color:var(--pos)">下方支撑（最近 ${nb} 组）</h3>${L.below.slice(0, nb).map(g => row(g, 'var(--pos)')).join('') || '<span class="small mute">下方没有价位</span>'}</div>
+  <div class="act">建仓条件“距下方支撑 ≤ ${P.playbook.risk_max_pct}%”：${risk == null ? '下方无参照价位，无法判断。' : `当前 ${risk.toFixed(1)}%，${risk <= P.playbook.risk_max_pct ? '成立' : '不成立，止损空间过大'}。`}</div>`;
+  const all = L.items.slice().sort((a, b) => a.price - b.price);
+  $('raw').innerHTML = `<thead><tr><th>价位</th><th>来源</th><th>组</th><th>侧</th></tr></thead><tbody>${all.map(v => { const gi = L.groups.findIndex(g => g.members.includes(v)), g = L.groups[gi], shown = g.price === v.price; return `<tr style="${g.members.length > 1 ? 'background:color-mix(in srgb,var(--page) 8%,transparent)' : ''}"><td class="n">${shown ? '<b>' + f2(v.price) + '</b>' : f2(v.price)}</td><td><span class="chip" style="border-left:3px solid ${MCOL[v.source]}">${esc(v.label)}</span></td><td class="n">${gi + 1}</td><td>${v.price < c ? '下' : '上'}</td></tr>`; }).join('')}</tbody>`;
+}
+dayR.oninput = draw;
+draw();
+$('ptab').innerHTML = FX.params('levels', [['merge_pct', '同侧价位合并的距离（%），以组内最低成员为基准'], ['nearby', '收盘两侧各列出的组数']]);
+}
+</script>
+</body>
+</html>

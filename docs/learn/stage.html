@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>阶段与相对强度</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>阶段与相对强度：先判断股票处在一生的哪一段</h1>
+<p class="lead">Stan Weinstein 把一只股票的走势分成筑底、上涨、做顶、下跌四段，只用周线和一条 30 周均线判断。Fourier 在此基础上加了连续周收盘确认和 Mansfield 相对强度（MRS）。它是场景要点里分量最重的一项：建仓和加仓都要求“周线第 2 阶段（已确认）”，风控的第一条警示是“周线阶段转为 3 或 4”。</p>
+
+<section>
+<h2>一张图看四个阶段</h2>
+<p>下图是一只示意股票约三年的周K线。底色是已确认的阶段，深色线是 30 周均线。拖动滑块或点“播放”，右侧按引擎的口径列出当周的状态、指标和规则核对。</p>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="main" role="img" aria-label="周K线、均线、成交量和 MRS"></svg></div>
+<div class="ctl"><button id="play" type="button">▶ 播放</button><input id="wk" type="range" aria-label="选择周">
+<label><input type="checkbox" id="o10" checked>MA10</label><label><input type="checkbox" id="o40">MA40</label></div>
+<div class="legend"><span><i style="background:var(--page)"></i>MA30 周</span><span><i style="background:var(--s1)"></i>MA10 周</span><span><i style="background:var(--cau)"></i>MRS（副图）</span></div></div>
+<div class="card rd" id="rd"></div>
+</div>
+<p class="sample">示意数据：合成的股票与基准指数，周线由日线按周五收盘合成。计算口径与 engine/analysis.py 的 stage() 相同，参数取自当前工作区。</p>
+</section>
+
+<section>
+<h2>判定规则：均线斜率和价格位置两个问题决定阶段</h2>
+<div class="two">
+<div>
+<p>每个周收盘先算 30 周均线的每周斜率：</p>
+<div class="formula" id="slopeF"></div>
+<p>斜率大于走平阈值算上行，小于负阈值算下行，其余算走平。再看周收盘在均线上方还是下方：</p>
+<div class="scroll"><table><thead><tr><th>均线</th><th>价格</th><th>原始判定</th><th>含义</th></tr></thead><tbody>
+<tr><td>上行</td><td>线上</td><td><span class="tag" style="background:var(--pos)">2 上涨</span></td><td>趋势和价格一致向上</td></tr>
+<tr><td>上行</td><td>线下</td><td><span class="tag" style="background:var(--cau)">3 做顶</span></td><td>均线还在涨，价格先跌破，常见于顶部第一跌</td></tr>
+<tr><td>下行</td><td>线下</td><td><span class="tag" style="background:var(--neg)">4 下跌</span></td><td>趋势和价格一致向下</td></tr>
+<tr><td>下行</td><td>线上</td><td><span class="tag" style="background:var(--neu)">1 筑底</span></td><td>均线还在跌，价格先站上，常见于底部第一涨</td></tr>
+<tr><td>走平</td><td>任意</td><td>沿用方向</td><td>上一周是 2 或 3 则记 3，否则记 1</td></tr>
+</tbody></table></div>
+</div>
+<div class="card">
+<h3>自己试一试</h3>
+<p class="small mute">选择三个条件，看引擎会给出哪个原始判定。</p>
+<div class="rd" style="gap:8px">
+<div><span class="small mute">30 周均线</span><br><span class="seg" id="qS"><button data-v="1">上行</button><button data-v="0">走平</button><button data-v="-1">下行</button></span></div>
+<div><span class="small mute">周收盘</span><br><span class="seg" id="qP"><button data-v="1">在均线上方</button><button data-v="0">在均线下方</button></span></div>
+<div><span class="small mute">上一周的原始判定</span><br><span class="seg" id="qR"><button data-v="2">2 或 3</button><button data-v="1">1 或 4</button></span></div>
+<div id="qOut" class="act" style="margin-top:6px"></div>
+</div>
+</div>
+</div>
+</section>
+
+<section>
+<h2>确认机制：原始判定连续两个完整周不变，阶段才切换</h2>
+<p>均线有滞后，价格在均线附近来回穿越时，原始判定可能一周一变。引擎只在同一个原始判定连续出现 <b id="cw"></b> 个已收盘周后才切换阶段。本周尚未收盘时不累计确认周数，资产页这时显示“疑似进入第 N 阶段”，用警示色标出。</p>
+<div class="card">
+<div class="ctl" style="margin:0 0 8px" id="jumps"></div>
+<div class="fig short"><svg id="strip" role="img" aria-label="原始判定与确认阶段对照"></svg></div>
+<p class="small mute" style="margin:6px 0 0">上行是每周的原始判定，下行是确认后的阶段。两行颜色错开的那几周，就是确认带来的时间差：少犯一次来回误判，代价是晚一到两周。</p>
+</div>
+</section>
+
+<section>
+<h2>放量突破：进入第 2 阶段的那一周，成交量是否放大</h2>
+<div class="two">
+<div>
+<p>阶段刚确认为 2 时，引擎拿确认周的成交量除以此前 <b class="pv" data-k="volume_weeks"></b> 周的平均量。比值达到 <b class="pv" data-k="breakout_vol_ratio"></b> 倍记一次“放量突破”事件，同时进入规则核对的“进入阶段时放量”。</p>
+<p>放量说明突破有新资金参与。缩量突破不会被否决，阶段照样是 2，但这条核对不成立，事件列表里也没有“放量突破”，可信度相应打折。</p>
+<p>要注意量比取的是<b>确认周</b>，并非价格第一次站上均线的那一周。确认需要连续 <span class="pv" data-k="confirm_weeks"></span> 周，真正的放量常常发生在确认前一两周；如果放量只集中在那一周，等到确认时量比可能已回落到门槛以下。看到“进入阶段时放量”不成立，可以回放到确认前几周核对一下。</p>
+<p id="brk" class="act"></p>
+</div>
+<div class="card"><div class="fig short"><svg id="vol" role="img" aria-label="突破前后的周成交量"></svg></div></div>
+</div>
+</section>
+
+<section>
+<h2>Mansfield RS：同样是上涨，还要比基准涨得多</h2>
+<div class="two">
+<div>
+<p>阶段只看股票自己。MRS 回答另一个问题：它相对基准指数是否在走强。</p>
+<div class="formula">RS  = 周收盘 ÷ 基准同日收盘
+MRS = (RS ÷ RS 的 <span class="pv" data-k="rs_ma_weeks"></span> 周均值 − 1) × 100</div>
+<p>MRS 大于 0，说明当前的相对比值高于过去一年的平均水平。右图上半是 RS 比值与它的 52 周均值，下半是 MRS。</p>
+<ul class="pts small">
+<li><b>MRS 上穿 / 下穿 0</b>：相对强弱转换，作为事件列出。</li>
+<li><b>RS 创窗口新高</b>：比值突破此前约一年的最高值，股价未必创新高，常领先于价格。加仓场景把它算作触发。</li>
+<li><b>MRS 变化</b>：最近 <span class="pv" data-k="rs_change_weeks"></span> 周的变化量，看相对强度在改善还是恶化。</li>
+</ul>
+</div>
+<div class="card"><div class="fig"><svg id="rsfig" role="img" aria-label="RS 比值、均值与 MRS"></svg></div></div>
+</div>
+</section>
+
+<section>
+<h2>在 Fourier 里怎么读</h2>
+<div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
+<tr><td>首页“周线阶段”列</td><td>当前确认阶段；候选阶段不同时显示“疑似进入第 N 阶段”。</td></tr>
+<tr><td>结论</td><td>阶段标签，“已确认 N 周，收盘偏离 30 周线 X%”。指标：Mansfield RS、均线斜率（%/周）、阶段持续（周）、MRS 变化（点）。</td></tr>
+<tr><td>规则核对</td><td>价格在均线上方、均线向上、连续周收盘确认、相对强度为正；第 2 阶段另有“进入阶段时放量”。点击条目在图上突出对应的线。</td></tr>
+<tr><td>事件</td><td>阶段切换、放量突破、MRS 上穿 / 下穿 0、RS 创窗口新高，只列最近 <span class="pv" data-k="event_weeks"></span> 周。</td></tr>
+<tr><td>图层</td><td>MA10、MA30、MA40 周线，阶段背景，阶段切换标记，MRS 副图（相对强度比值默认隐藏）。</td></tr>
+<tr><td>关键价位梯</td><td>MA30 周、MA10 周两条线进入价位梯，参与支撑阻力的合并。</td></tr>
+<tr><td>场景要点</td><td>建仓、加仓：周线第 2 阶段（已确认）、相对强度为正；建仓另要求基准不在第 4 阶段。风控：阶段转为 3 或 4、相对强度转负、基准处于第 4 阶段；MA30 周是“第二道防线”。</td></tr>
+<tr><td>基准环境</td><td>对基准指数自身做同样的阶段分析。基准以自身为参照时 MRS 恒为 0。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>参数</h2>
+<div id="ptab"></div>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>30 周均线约等于半年多的平均成本，拐头慢。急跌行情里，价格可能已经跌去两成，阶段才从 2 变为 3。风控不能只靠这一项，日线的 SMA50 和财报锚会更早给出警示。</li>
+<li>震荡市里价格反复穿越均线，原始判定在 1 和 3 之间来回，确认机制能挡掉一部分，挡不住长时间横盘。横盘越久，阶段标签的参考价值越低。</li>
+<li>MRS 取决于所选基准。港股中概用恒生指数还是恒生科技，结论可能相反；在“编辑资料与基准”里更换基准后，这条曲线和相关规则都会变。</li>
+<li>阶段只描述趋势，不包含估值。处在第 2 阶段的股票可以已经很贵，第 4 阶段的股票也可以基本面在改善。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f1, f2, pct, sc, yax, candles, line, canvas} = FX;
+FX.theme('stage'); FX.chrome('stage');
+const p = P.stage, S = FX.stage(), W = S.w, R = S.rows, n = W.length;
+document.querySelectorAll('.pv').forEach(e => e.textContent = p[e.dataset.k]);
+$('cw').textContent = p.confirm_weeks;
+$('slopeF').textContent = `每周斜率 = (MA${p.ma_weeks}[本周] ÷ MA${p.ma_weeks}[${p.slope_lookback} 周前] − 1) × 100 ÷ ${p.slope_lookback}\n走平阈值 = ±${p.slope_flat_pct}% / 周`;
+const SC = ['var(--neu)', 'var(--neu)', 'var(--pos)', 'var(--cau)', 'var(--neg)'], NAME = ['待确认', '筑底', '上涨', '做顶', '下跌'];
+const first = R.findIndex(r => r.raw != null);
+const brk = S.events.find(e => e.type === 'breakout');
+let cur = brk ? brk.i : Math.floor(n * 0.45), timer = null, geo = null;
+const wk = $('wk'); wk.min = first; wk.max = n - 1; wk.value = cur;
+const main = canvas('main', (Wd, H) => {
+  const ml = 4, mr = 44, mt = 24, mb = 6, cw = (Wd - ml - mr) / n, x = i => ml + (i + 0.5) * cw;
+  const ph = (H - mt - mb) * 0.6, vh = (H - mt - mb) * 0.14, rh = (H - mt - mb) * 0.18, g = (H - mt - mb - ph - vh - rh) / 2;
+  const pT = mt, pB = mt + ph, vT = pB + g, vB = vT + vh, rT = vB + g, rB = rT + rh;
+  const lo = Math.min(...W.map(k => k.l)) * 0.95, hi = Math.max(...W.map(k => k.h)) * 1.03, y = sc(lo, hi, pB, pT);
+  let o = '', i = 0;
+  while (i < n) { const st = R[i].active; let j = i; while (j + 1 < n && R[j + 1].active === st) j++; if (st) { const x0 = x(i) - cw / 2, x1 = x(j) + cw / 2; o += `<rect x="${x0}" y="${pT - 20}" width="${x1 - x0}" height="${rB - pT + 20}" fill="${SC[st]}" opacity=".12"/>`; if (x1 - x0 > 26) o += `<text x="${(x0 + x1) / 2}" y="${pT - 7}" text-anchor="middle" class="b" style="fill:${SC[st]}">${x1 - x0 > 90 ? '第 ' + st + ' 阶段 ' + NAME[st] : st}</text>`; } i = j + 1; }
+  o += yax(y, lo, hi, Wd - mr, 4) + candles(W, 0, n - 1, x, y, Math.max(1, cw * 0.62));
+  if ($('o40').checked) o += `<path d="${line(S.long, 0, n - 1, x, y)}" fill="none" stroke="var(--s1)" stroke-dasharray="4 3" stroke-width="1.4"/>`;
+  if ($('o10').checked) o += `<path d="${line(S.short, 0, n - 1, x, y)}" fill="none" stroke="var(--s1)" stroke-width="1.4"/>`;
+  o += `<path d="${line(S.ma, 0, n - 1, x, y)}" fill="none" stroke="var(--page)" stroke-width="2.4"/>`;
+  S.events.filter(e => e.type === 'stage_change').forEach(e => o += `<circle cx="${x(e.i)}" cy="${y(W[e.i].c)}" r="3.5" fill="var(--card)" stroke="${SC[e.tone]}" stroke-width="2"/>`);
+  const vm = Math.max(...W.map(k => k.v)), yv = sc(0, vm, vB, vT);
+  W.forEach((k, q) => { const big = brk && q === brk.i; o += `<rect x="${x(q) - cw * 0.35}" y="${yv(k.v)}" width="${Math.max(1, cw * 0.7)}" height="${vB - yv(k.v)}" fill="${big ? 'var(--page)' : 'var(--s1)'}" opacity="${big ? 1 : .45}"/>`; });
+  if (brk) o += `<text x="${x(brk.i) + 7}" y="${vT + 11}" class="b" style="fill:var(--page)">放量突破 ${brk.detail}</text>`;
+  o += `<text x="${Wd - mr + 6}" y="${vT + 11}">量</text>`;
+  const mv = S.mrs.filter(v => v != null), mlo = Math.min(...mv, 0), mhi = Math.max(...mv, 0), ym = sc(mlo, mhi, rB, rT);
+  o += `<line x1="0" x2="${Wd - mr}" y1="${ym(0)}" y2="${ym(0)}" stroke="var(--mute)" stroke-dasharray="3 3"/><path d="${line(S.mrs, 0, n - 1, x, ym)}" fill="none" stroke="var(--cau)" stroke-width="1.6"/><text x="${Wd - mr + 6}" y="${ym(0) + 4}">MRS 0</text>`;
+  o += `<line x1="${x(cur)}" x2="${x(cur)}" y1="${pT - 20}" y2="${rB}" stroke="var(--ink)" stroke-width="1.3"/><circle cx="${x(cur)}" cy="${y(W[cur].c)}" r="4" fill="var(--ink)"/>`;
+  geo = {ml, cw};
+  return o;
+});
+function read() {
+  const r = R[cur], k = W[cur], mismatch = r.active !== r.candidate;
+  const label = mismatch ? `疑似进入第 ${r.candidate} 阶段` : `第 ${r.active} 阶段 · ${NAME[r.active]}`;
+  const col = mismatch ? 'var(--cau)' : SC[r.active];
+  const off = (k.c / r.ma - 1) * 100;
+  const chg = cur >= p.rs_change_weeks && S.mrs[cur - p.rs_change_weeks] != null && r.mrs != null ? r.mrs - S.mrs[cur - p.rs_change_weeks] : null;
+  const checks = [
+    ['价格在均线上方', k.c > r.ma, `${f2(k.c)} / ${f2(r.ma)}`],
+    ['均线向上', r.slope > p.slope_flat_pct, `${f2(r.slope)} > ${p.slope_flat_pct}`],
+    ['连续周收盘确认', !mismatch, `${r.streak} / ${p.confirm_weeks} 周`],
+    ['相对强度为正', r.mrs == null ? null : r.mrs > 0, f2(r.mrs)],
+  ];
+  if (r.active === 2 && r.recent != null) checks.push(['进入阶段时放量', r.recent >= p.breakout_vol_ratio, `${f2(r.recent)} 倍`]);
+  const ev = S.events.filter(e => e.i <= cur && e.i > cur - p.event_weeks);
+  $('rd').innerHTML = `<div><div class="small mute">${k.t} 当周</div><div class="big" style="color:${col}">${label}</div><div class="small mute">已确认 ${r.duration} 周，收盘偏离 ${p.ma_weeks} 周线 ${pct(off)}</div></div>
+  <div class="kv"><span>Mansfield RS</span><span>${f2(r.mrs)}</span><span>均线斜率</span><span>${f2(r.slope)} %/周</span><span>阶段持续</span><span>${r.duration} 周</span><span>MRS 变化（${p.rs_change_weeks} 周）</span><span>${f2(chg)} 点</span></div>
+  <ul class="chk">${checks.map(([l, ok, v]) => `<li><b class="${ok == null ? 'na' : ok ? 'ok' : 'no'}">${ok == null ? '?' : ok ? '✓' : '✕'}</b><span>${l}</span><span class="v">${v}</span></li>`).join('')}</ul>
+  <div class="small"><span class="mute">近 ${p.event_weeks} 周事件：</span>${ev.length ? [...new Set(ev.map(e => e.label + (e.detail ? ' ' + e.detail : '')))].map(l => { const k = ev.filter(e => e.label + (e.detail ? ' ' + e.detail : '') === l).length; return l + (k > 1 ? ' ×' + k : ''); }).join('、') : '无'}</div>`;
+}
+function set(i) { cur = Math.max(first, Math.min(n - 1, i)); wk.value = cur; main(); read(); }
+wk.oninput = e => set(+e.target.value);
+$('o10').onchange = main; $('o40').onchange = main;
+const svg = $('main');
+const ptr = e => { const b = svg.getBoundingClientRect(), g = geo; if (g) set(Math.round((e.clientX - b.left - g.ml) / g.cw - 0.5)); };
+svg.addEventListener('pointerdown', e => { ptr(e); svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', e => { if (e.buttons) ptr(e); });
+$('play').onclick = () => { const b = $('play'); if (timer) { clearInterval(timer); timer = null; b.textContent = '▶ 播放'; b.classList.remove('on'); return; } if (cur >= n - 1) cur = first - 1; b.textContent = '❚❚ 暂停'; b.classList.add('on'); timer = setInterval(() => { if (cur >= n - 1) { b.click(); return; } set(cur + 1); }, 110); };
+read();
+
+// 规则小练习
+const q = {S: 1, P: 0, R: 2};
+function quiz() {
+  for (const k of ['S', 'P', 'R']) $('q' + k).querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === q[k]));
+  const raw = q.S === 1 ? (q.P ? 2 : 3) : q.S === -1 ? (q.P ? 1 : 4) : (q.R === 2 ? 3 : 1);
+  const why = q.S === 0 ? `均线走平，价格位置不起作用，沿用上一周的方向：${q.R === 2 ? '此前在上涨或做顶，记为 3' : '此前在下跌或筑底，记为 1'}。` : q.S === 1 ? (q.P ? '均线上行、价格在线上，趋势完整。' : '均线还在上行，价格已经跌破，顶部的第一个信号。') : (q.P ? '均线还在下行，价格已经站上，底部的第一个信号。' : '均线下行、价格在线下，趋势完整向下。');
+  $('qOut').innerHTML = `<span class="tag" style="background:${SC[raw]}">${raw} ${NAME[raw]}</span> ${why} 需连续 ${p.confirm_weeks} 周相同才会切换。`;
+}
+for (const k of ['S', 'P', 'R']) $('q' + k).onclick = e => { const b = e.target.closest('button'); if (b) { q[k] = +b.dataset.v; quiz(); } };
+quiz();
+
+// 确认机制对照
+const changes = S.events.filter(e => e.type === 'stage_change');
+let focus = changes.find(e => e.tone === 2) || changes[0];
+$('jumps').innerHTML = '<span class="small mute">跳到：</span>' + changes.map((e, k) => `<button type="button" data-k="${k}">${W[e.i].t.slice(0, 7)} ${e.label}</button>`).join('');
+$('jumps').onclick = e => { const b = e.target.closest('button'); if (b) { focus = changes[+b.dataset.k]; strip(); mark(); } };
+function mark() { $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('on', changes[+b.dataset.k] === focus)); }
+const strip = canvas('strip', (Wd, H) => {
+  const span = Wd < 600 ? 16 : 26, a = Math.max(first, focus.i - Math.round(span * 0.6)), b = Math.min(n - 1, a + span - 1), cw = (Wd - 70) / (b - a + 1);
+  let o = `<text x="0" y="${H * 0.3 + 4}">原始判定</text><text x="0" y="${H * 0.62 + 4}">确认阶段</text>`;
+  for (let i = a; i <= b; i++) {
+    const r = R[i], x = 70 + (i - a) * cw;
+    o += `<rect x="${x + 1}" y="${H * 0.3 - 12}" width="${cw - 2}" height="24" rx="3" fill="${SC[r.raw]}" opacity="${r.raw === 1 ? .55 : .85}"/><text x="${x + cw / 2}" y="${H * 0.3 + 4}" text-anchor="middle" class="b" style="fill:#fff;stroke:none">${r.raw}</text>`;
+    o += `<rect x="${x + 1}" y="${H * 0.62 - 12}" width="${cw - 2}" height="24" rx="3" fill="${SC[r.active]}" opacity="${r.active === 1 ? .55 : .85}"/><text x="${x + cw / 2}" y="${H * 0.62 + 4}" text-anchor="middle" class="b" style="fill:#fff;stroke:none">${r.active}</text>`;
+    if (i === focus.i) o += `<path d="M${x + cw / 2} ${H * 0.62 + 16}l-5 8h10z" fill="var(--ink)"/><text x="${x + cw / 2}" y="${H * 0.62 + 40}" text-anchor="middle" class="b">${W[i].t} 确认</text>`;
+    if ((i - a) % 4 === 0 && i !== focus.i) o += `<text x="${x + cw / 2}" y="${H - 4}" text-anchor="middle">${W[i].t.slice(5)}</text>`;
+  }
+  return o;
+});
+mark();
+
+// 放量突破
+if (brk) {
+  const r = R[brk.i];
+  $('brk').innerHTML = `示意股票在 ${W[brk.i].t} 当周确认进入第 2 阶段，该周成交量是此前 ${p.volume_weeks} 周均量的 <b>${f2(r.recent)} 倍</b>，超过 ${p.breakout_vol_ratio} 倍门槛，记为放量突破。`;
+}
+canvas('vol', (Wd, H) => {
+  const c = brk ? brk.i : cur, a = Math.max(0, c - 14), b = Math.min(n - 1, c + 6), cw = (Wd - 50) / (b - a + 1), x = i => 8 + (i - a + 0.5) * cw;
+  const vm = Math.max(...W.slice(a, b + 1).map(k => k.v)), y = sc(0, vm * 1.1, H - 24, 10);
+  let o = '';
+  for (let i = a; i <= b; i++) o += `<rect x="${x(i) - cw * 0.35}" y="${y(W[i].v)}" width="${cw * 0.7}" height="${H - 24 - y(W[i].v)}" fill="${i === c ? 'var(--page)' : 'var(--s1)'}" opacity="${i === c ? 1 : i >= c - p.volume_weeks && i < c ? .75 : .35}"/>`;
+  const avg = W.slice(c - p.volume_weeks, c).reduce((s, k) => s + k.v, 0) / p.volume_weeks;
+  o += `<line x1="${x(c - p.volume_weeks) - cw / 2}" x2="${x(c - 1) + cw / 2}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${x(c - p.volume_weeks)}" y="${y(avg) - 6}">前 ${p.volume_weeks} 周均量</text>`;
+  o += `<line x1="0" x2="${Wd - 42}" y1="${y(avg * p.breakout_vol_ratio)}" y2="${y(avg * p.breakout_vol_ratio)}" stroke="var(--cau)" stroke-dasharray="2 3"/><text x="${Wd - 40}" y="${y(avg * p.breakout_vol_ratio) + 4}">${p.breakout_vol_ratio}×</text>`;
+  o += `<text x="${x(c)}" y="${H - 6}" text-anchor="middle" class="b">确认周</text>`;
+  return o;
+});
+
+// RS 与 MRS
+canvas('rsfig', (Wd, H) => {
+  const ml = 4, mr = 44, x = sc(0, n - 1, ml, Wd - mr), h1 = H * 0.52, t2 = h1 + 22;
+  const rv = S.rs, lo = Math.min(...rv) * 0.97, hi = Math.max(...rv) * 1.03, y = sc(lo, hi, h1, 10);
+  let o = yax(y, lo, hi, Wd - mr, 3) + `<path d="${line(S.rs, 0, n - 1, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/><path d="${line(S.rsma, 0, n - 1, x, y)}" fill="none" stroke="var(--cau)" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+  o += `<text x="${ml + 4}" y="22" class="b">RS 比值</text><text x="${ml + 4}" y="38" style="fill:var(--cau)">${p.rs_ma_weeks} 周均值</text>`;
+  const mv = S.mrs.filter(v => v != null), mlo = Math.min(...mv, 0), mhi = Math.max(...mv, 0), ym = sc(mlo, mhi, H - 8, t2);
+  S.mrs.forEach((v, i) => { if (v == null) return; o += `<rect x="${x(i) - 1}" y="${Math.min(ym(0), ym(v))}" width="2.2" height="${Math.abs(ym(v) - ym(0))}" fill="${v > 0 ? 'var(--pos)' : 'var(--neg)'}" opacity=".75"/>`; });
+  o += `<line x1="0" x2="${Wd - mr}" y1="${ym(0)}" y2="${ym(0)}" stroke="var(--mute)"/><text x="${Wd - mr + 6}" y="${ym(0) + 4}">MRS 0</text>`;
+  S.events.filter(e => e.type === 'rs_high').forEach(e => o += `<circle cx="${x(e.i)}" cy="${y(S.rs[e.i])}" r="2.6" fill="var(--pos)"/>`);
+  return o;
+});
+
+$('ptab').innerHTML = FX.params('stage', [
+  ['ma_weeks', '阶段判断用的长期周均线'], ['short_weeks', '短周均线，只作图层和价位'], ['long_weeks', '更长的周均线，只作图层'],
+  ['slope_lookback', '计算均线斜率的回看周数'], ['slope_flat_pct', '每周斜率在此范围内视为走平（%）'], ['confirm_weeks', '原始判定需连续出现的完整周数'],
+  ['rs_ma_weeks', 'MRS 中 RS 比值的均线周数'], ['rs_change_weeks', '“MRS 变化”的回看周数'], ['breakout_vol_ratio', '放量突破的量比门槛'],
+  ['volume_weeks', '量比的平均量周数'], ['event_weeks', '事件列表保留的最近周数'],
+]);
+}
+</script>
+</body>
+</html>

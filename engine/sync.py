@@ -107,6 +107,27 @@ def quote_now(store, i, fetcher):
     return "盘中报价失败：" + "；".join(errors)
 
 
+EARLIEST = "1900-01-01"
+
+
+def wanted(store, i, inst=None, old=None):
+    """First date to request, and whether stored history starts later than that.
+
+    An empty history_start asks for the earliest data a source has. After each full
+    download the requested start is kept in meta, so a later, earlier start pulls once more.
+    """
+    inst = inst or store.inst(i)
+    old = old if old is not None else store.state(i)
+    floor = store.cfg["sync"]["history_start"] or EARLIEST
+    start = max(floor, inst["list_date"] or floor)
+    if not old.get("last_bar_date"):
+        return start, False
+    reached = store.one("SELECT value FROM meta WHERE key=?", ("history_from:" + i,))
+    if reached:
+        return start, reached["value"] > start
+    return start, (old.get("first_bar_date") or start) > start
+
+
 def sync(store, i, mode="incremental", source=None, fetcher=fetch, cutoff=None, live=False):
     msg = history(store, i, mode, source, fetcher, cutoff)
     if live:
@@ -127,12 +148,12 @@ def history(store, i, mode, source, fetcher, cutoff):
         last = old.get("last_bar_date")
         patched = store.patched(i)
         settled = store.settled(i) if last else None
-        if mode == "incremental" and not source and last and last >= end and not patched:
+        start, backfill = wanted(store, i, inst, old)
+        if mode == "incremental" and not source and last and last >= end and not patched and not backfill:
             return "已是最新"
-        start = max(s["history_start"], inst["list_date"] or s["history_start"])
         before = store.frame(i)
         legacy = inst["primary_source"] in ("bridge", "历史样本")
-        full = not last or mode == "full" or bool(source) or legacy
+        full = not last or mode == "full" or bool(source) or legacy or backfill
         begin = (
             start
             if full
@@ -142,7 +163,10 @@ def history(store, i, mode, source, fetcher, cutoff):
             )
         )
         failures = []
-        reason = "数据源切换" if source else "强制全量" if last else "首次下载"
+        reason = (
+            "数据源切换" if source else "补齐早期历史" if backfill and mode != "full"
+            else "强制全量" if last else "首次下载"
+        )
         selected = source or (None if legacy else inst["primary_source"])
         for src in sources(cfg, inst, selected):
             try:
@@ -200,6 +224,11 @@ def history(store, i, mode, source, fetcher, cutoff):
                     except Exception:
                         pass
                 store.commit_bars(i, rows, src, full, reason, info, factors)
+                if full:
+                    with store.transaction() as db:
+                        db.execute(
+                            "INSERT OR REPLACE INTO meta VALUES(?,?)", ("history_from:" + i, start)
+                        )
                 break
             except Exception as e:
                 failures.append(src + " · " + str(e))

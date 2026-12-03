@@ -206,3 +206,73 @@ class DeleteTests(unittest.TestCase):
         finally:
             practice.cleanup()
 
+
+class AdoptCasesTests(unittest.TestCase):
+    def test_former_cases_join_personal_assets_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            service = Service(folder)
+            s = service.s
+            try:
+                ids = {r["id"] for r in s.rows("SELECT id FROM instruments")}
+                for i in ("US:NVDA", "HK:0700", "CN:600519.SH", "IDX:SPX", "IDX:HSI", "IDX:CSI300"):
+                    self.assertIn(i, ids)
+                self.assertEqual(s.inst("HK:0700")["name"], "腾讯控股")
+                self.assertEqual(s.inst("HK:0700")["group_name"], "观察")
+                self.assertTrue(
+                    s.one("SELECT 1 AS x FROM earnings_events WHERE instrument_id='HK:0700'")
+                )
+                service.handle("delete", {"id": "US:NVDA"})
+            finally:
+                s.db.close()
+                s.lock.close()
+            again = Service(folder)
+            try:
+                self.assertFalse(
+                    again.s.one("SELECT id FROM instruments WHERE id='US:NVDA'")
+                )
+            finally:
+                again.s.db.close()
+                again.s.lock.close()
+
+
+class ConfigFormTests(unittest.TestCase):
+    def test_form_edits_keep_comments_and_validate(self):
+        import tomllib
+
+        with tempfile.TemporaryDirectory() as folder:
+            service = Service(folder)
+            try:
+                blocks = service.handle("config_form", {})["blocks"]
+                fields = {(f["section"], f["key"]): f for g in blocks for b in g["blocks"] for f in b["fields"]}
+                self.assertEqual(fields[("stage", "ma_weeks")]["value"], 30)
+                self.assertEqual(fields[("chan", "bs_type")]["value"], ["1", "1p", "2", "2s", "3a", "3b"])
+                self.assertIn(["wind", "yfinance"], [o["value"] for o in fields[("sources", "US")]["options"]])
+                service.handle("config_update", {"changes": [
+                    {"section": "stage", "key": "ma_weeks", "value": 26},
+                    {"section": "sources", "key": "FUT", "value": ["yfinance"]},
+                    {"section": "sources.wind", "key": "mode", "value": "off"},
+                    {"section": "chan", "key": "bs_type", "value": ["1", "2", "3a"]},
+                    {"section": "chan", "key": "bi_strict", "value": False},
+                    {"section": "benchmarks.default", "key": "HK", "value": "IDX:HSTECH"},
+                    {"section": "ui.method_colors", "key": "stage", "value": "#112233"},
+                    {"section": "sync", "key": "history_start", "value": "2012-01-01"},
+                ]})
+                text = (Path(folder) / "tamon.toml").read_text()
+                cfg = tomllib.loads(text)
+                self.assertEqual(cfg["stage"]["ma_weeks"], 26)
+                self.assertEqual(cfg["sources"]["FUT"], ["yfinance"])
+                self.assertEqual(cfg["sources"]["wind"]["mode"], "off")
+                self.assertEqual(cfg["chan"]["bs_type"], "1,2,3a")
+                self.assertFalse(cfg["chan"]["bi_strict"])
+                self.assertEqual(cfg["benchmarks"]["default"]["HK"], "IDX:HSTECH")
+                self.assertEqual(cfg["ui"]["method_colors"]["stage"], "#112233")
+                self.assertEqual(cfg["sync"]["history_start"], "2012-01-01")
+                self.assertIn("# 期货连续合约", text)
+                with self.assertRaises(ValueError):
+                    service.handle("config_update", {"changes": [{"section": "stage", "key": "ma_weeks", "value": 0}]})
+                with self.assertRaises(ValueError):
+                    service.handle("config_update", {"changes": [{"section": "profile", "key": "value_area", "value": 1.5}]})
+                self.assertEqual(tomllib.loads((Path(folder) / "tamon.toml").read_text())["stage"]["ma_weeks"], 26)
+            finally:
+                service.s.db.close()
+                service.s.lock.close()

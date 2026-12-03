@@ -18,7 +18,7 @@ struct GettingStarted: View {
         } label: {
           Label("添加第一个资产", systemImage: "plus")
         }.buttonStyle(TagButtonStyle(tint: m.color("action"), filled: true, raised: true, size: 13)).disabled(m.home["readonly"].flag)
-        Button("先用历史案例练习") { Task { await m.start(practice: true) } }
+        Button("先看指标学习") { m.showLesson("stage") }
           .buttonStyle(TagButtonStyle(tint: m.color("action"), filled: true, raised: true, size: 13))
         Spacer()
         Button("完整使用说明") { m.sheet = "guide" }.buttonStyle(.plain).foregroundStyle(m.control)
@@ -67,7 +67,8 @@ struct GuideSheet: View {
         VStack(alignment: .leading, spacing: 16) {
           section("全部资产（首页）", [
             "列表每行汇总一只资产：周线阶段、建仓 / 加仓 / 风控三种场景的状态、下方最近支撑和近期事件。",
-            "左栏顶部切换“我的资产”和“历史案例”两套数据；下方“全部资产”、各分组和归档只是筛选当前数据集。",
+            "左栏“资产”下的“全部资产”、各分组和归档筛选同一个工作区；英伟达、腾讯控股、贵州茅台和三个基准指数也在其中。",
+            "左栏“指标学习”逐篇图解六种方法和场景要点，示意图可以拖动、播放，参数与当前工作区的 tamon.toml 一致。资产页“说明”标签也可直接打开对应图解。",
             "单击资产打开资产页；列头可排序，“恢复默认排序”把有警示事件的资产排在前面。“更多列”可显示 MRS、趋势模板、缠论等指标。",
             "右键资产可更新、切换数据源、编辑资料或归档。",
           ])

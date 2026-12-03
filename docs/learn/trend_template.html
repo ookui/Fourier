@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>趋势模板</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="page">
+<div class="crumb"></div>
+<h1>趋势模板：用八条规则给上升趋势做体检</h1>
+<p class="lead">Mark Minervini 的趋势模板检查三条日均线的排列、价格离一年高低点的距离和相对强度。八条全部成立，说明股票处在结构完整的上升趋势中。阶段分析看周线，趋势模板看日线，反应更快。场景要点里，建仓和加仓要求至少 <b class="pp" data-k="template_min"></b>/8，低于 <b class="pp" data-k="template_weak"></b>/8 记一条风控警示。</p>
+
+<section>
+<h2>拖动日期，看八条规则逐条亮起、熄灭</h2>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="main" role="img" aria-label="日收盘价、三条均线与年内高低点门槛"></svg></div>
+<div class="ctl"><span class="small mute">观察日</span><input id="day" type="range" aria-label="选择观察日"></div>
+<div class="legend"><span><i id="lg50"></i><span class="lgt" data-k="fast"></span></span><span><i id="lg150"></i><span class="lgt" data-k="mid"></span></span><span><i id="lg200"></i><span class="lgt" data-k="slow"></span></span><span><i style="background:var(--pos);height:2px"></i>低点 × <span class="pv" data-k="low_multiple"></span></span><span><i style="background:var(--cau);height:2px"></i>高点 × <span class="pv" data-k="high_multiple"></span></span><span><i style="background:var(--page);opacity:.25;height:8px"></i>八条同时成立</span></div></div>
+<div class="card rd" id="rd"></div>
+</div>
+<p class="sample">示意数据：与“阶段与相对强度”同一只合成股票。计算口径与 engine/analysis.py 的 trend() 相同，阈值取同一交易日的前复权数据。</p>
+</section>
+
+<section>
+<h2>八条规则分别排除什么情形</h2>
+<div class="scroll"><table id="rules"><thead><tr><th>#</th><th>规则</th><th>比较</th><th>排除的情形</th></tr></thead><tbody></tbody></table></div>
+<p class="small mute" style="margin-top:8px">前五条看均线：价格和三条均线从上到下依次排列，说明短、中、长期买入者都有浮盈，上方没有成片套牢盘。第六、七条看位置：离开底部够远、离高点够近。第八条看相对表现。</p>
+</section>
+
+<section>
+<h2>得分随时间变化：上涨初期逐条成立，做顶时先失去短期条件</h2>
+<div class="card"><div class="fig short"><svg id="score" role="img" aria-label="每日模板得分"></svg></div></div>
+<div class="two" style="margin-top:14px">
+<div>
+<h3>状态颜色怎么定</h3>
+<ul class="pts small">
+<li>第 1 条“收盘高于 SMA150 与 SMA200”不成立：无论其他几条，标为负面色。</li>
+<li>8 条全部成立：正面色，标签“8/8 条成立”。</li>
+<li>成立条数不少于 <span class="pv" data-k="neutral_score"></span>：中性色。</li>
+<li>其余：警示色。</li>
+</ul>
+</div>
+<div>
+<h3>两个事件</h3>
+<ul class="pts small">
+<li><b>模板成立</b>：得分从不足 8 变为 8 的那一天。</li>
+<li><b>模板破坏</b>：前一天还是 8，当天跌到 <span class="pv" data-k="neutral_score"></span> 或以下。从 8 掉到 7 不算破坏，只有一次失去两条以上才记。</li>
+<li>图中阴影标出八条同时满足的历史区间。示意股票“模板成立”出现了 <b id="nOk"></b> 次，说明条件在 7 和 8 之间来回是常态。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2>第 8 条：用相对基准的 MRS 代替全市场排名</h2>
+<p>原版第 8 条要求 IBD 的 RS 评级不低于 70，即在全市场排名前 30%。Fourier 只保存自选资产，无法排名，改用相对指定基准的 Mansfield RS 大于 0。日线上的 MRS 用此前 <span class="ps" data-k="rs_ma_weeks"></span> 个完整周的周末比值加上当天比值求平均，未收盘的本周按当天计入：</p>
+<div class="formula" id="mrsF"></div>
+<p>这条规则的含义因此取决于基准。同一只港股，用恒生指数和用恒生科技做基准，结论可以不同。</p>
+</section>
+
+<section>
+<h2>在 Fourier 里怎么读</h2>
+<div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
+<tr><td>结论</td><td>“N/8 条成立”，并注明已判断几条。指标：模板得分、距年内高点（%）、SMA50。</td></tr>
+<tr><td>规则核对</td><td>八条规则各自的实际值和阈值。历史不足 200 日或一年的规则显示“资料不足”，不算成立。点击条目突出相关均线或门槛线。</td></tr>
+<tr><td>图层</td><td>SMA50、SMA150、SMA200，52 周高点和低点，两条门槛线，模板成立区间的背景。</td></tr>
+<tr><td>关键价位梯</td><td>SMA50、SMA200、52 周高点、52 周低点四个价位进入价位梯。</td></tr>
+<tr><td>首页“趋势模板”列</td><td>成立条数，在“更多列”里打开。</td></tr>
+<tr><td>场景要点</td><td>建仓、加仓：模板 ≥ <span class="pp" data-k="template_min"></span>/8。加仓另要求收盘高出 SMA50 不超过 <span class="pp" data-k="extended_pct"></span>%，避免追高；SMA50 也是回踩加仓参照的候选。风控：模板低于 <span class="pp" data-k="template_weak"></span>/8、收盘跌破 SMA50 各算一条警示。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>参数</h2>
+<div id="ptab"></div>
+</section>
+
+<section>
+<h2>局限</h2>
+<ol class="pts">
+<li>八条规则全部基于价格，没有一条看基本面。Minervini 本人把它当作筛选的第一道门槛，之后还要看盈利增长和形态。</li>
+<li>模板成立时股价往往已经从底部涨了 30% 以上，它确认趋势，不负责找最低点。要在更早位置介入，需要阶段分析的 1→2 转换或缠论的二买。</li>
+<li>新股、次新股历史不足 200 日，前三条规则无法判断，得分天然偏低。</li>
+<li>强势股急涨后可能八条全过，同时远离 SMA50。加仓场景用“距 SMA50 ≤ <span class="pp" data-k="extended_pct"></span>%”限制这种情况。</li>
+</ol>
+</section>
+<div class="next" id="next"></div>
+</div>
+<script src="common.js"></script>
+<script>
+{
+const {P, $, f1, f2, pct, sc, yax, line, canvas} = FX;
+FX.theme('trend_template'); FX.chrome('trend_template');
+const p = P.trend, X = FX.data(), T = FX.trend(), n = X.cl.length;
+document.querySelectorAll('.pv').forEach(e => e.textContent = p[e.dataset.k]);
+document.querySelectorAll('.pp').forEach(e => e.textContent = P.playbook[e.dataset.k]);
+document.querySelectorAll('.ps').forEach(e => e.textContent = P.stage[e.dataset.k]);
+document.querySelectorAll('.lgt').forEach(e => e.textContent = 'SMA' + p[e.dataset.k]);
+const C50 = 'var(--cau)', C150 = 'var(--neg)', C200 = 'var(--page)';
+$('lg50').style.background = C50; $('lg150').style.background = C150; $('lg200').style.background = C200;
+$('mrsF').textContent = `日线 MRS = (当日比值 ÷ ((此前 ${P.stage.rs_ma_weeks - 1} 个周末比值之和 + 当日比值) ÷ ${P.stage.rs_ma_weeks}) − 1) × 100\n比值 = 收盘 ÷ 基准同日收盘`;
+$('nOk').textContent = T.events.filter(e => e.label === '模板成立').length;
+const dayR = $('day'), start = Math.max(p.year, p.slow + p.rising_days);
+dayR.min = start; dayR.max = n - 1; dayR.value = 560;
+let geo = null;
+const main = canvas('main', (W, H) => {
+  const d = +dayR.value, ml = 4, mr = 44, mt = 10, mb = 22, x = sc(0, n - 1, ml, W - mr);
+  const lo = Math.min(...X.s.map(k => k.l)) * 0.95, hi = Math.max(...X.s.map(k => k.h)) * 1.03, y = sc(lo, hi, H - mb, mt);
+  let o = '';
+  let i = 0; while (i < n) { if (T.score[i] === 8) { let j = i; while (j + 1 < n && T.score[j + 1] === 8) j++; o += `<rect x="${x(i)}" y="${mt}" width="${Math.max(1, x(j) - x(i))}" height="${H - mb - mt}" fill="var(--page)" opacity=".1"/>`; i = j + 1; } else i++; }
+  o += yax(y, lo, hi, W - mr, 4);
+  const ys = d - p.year + 1;
+  o += `<rect x="${x(ys)}" y="${mt}" width="${x(d) - x(ys)}" height="${H - mb - mt}" fill="none" stroke="var(--rule)" stroke-dasharray="3 3"/><text x="${x(ys) + 4}" y="${H - mb + 16}">一年窗口</text>`;
+  o += `<line x1="${x(ys)}" x2="${x(d)}" y1="${y(T.lo[d] * p.low_multiple)}" y2="${y(T.lo[d] * p.low_multiple)}" stroke="var(--pos)" stroke-dasharray="6 4" stroke-width="1.6"/><line x1="${x(ys)}" x2="${x(d)}" y1="${y(T.hi[d] * p.high_multiple)}" y2="${y(T.hi[d] * p.high_multiple)}" stroke="var(--cau)" stroke-dasharray="6 4" stroke-width="1.6"/>`;
+  o += `<path d="${line(X.cl, 0, d, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><path d="${line(X.cl, d, n - 1, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1" opacity=".22"/>`;
+  [[T.a, C50], [T.b, C150], [T.z, C200]].forEach(([m, c]) => { o += `<path d="${line(m, 0, d, x, y)}" fill="none" stroke="${c}" stroke-width="1.9"/><path d="${line(m, d, n - 1, x, y)}" fill="none" stroke="${c}" stroke-width="1.2" opacity=".25"/>`; });
+  o += `<line x1="${x(d)}" x2="${x(d)}" y1="${mt}" y2="${H - mb}" stroke="var(--ink)" stroke-width="1.3"/><circle cx="${x(d)}" cy="${y(X.cl[d])}" r="4" fill="var(--ink)"/>`;
+  geo = {x, ml, mr, W};
+  return o;
+});
+function read() {
+  const d = +dayR.value, r = T.rules[d], s = T.score[d], known = r.filter(q => q.ok != null).length, [tone, cls] = FX.trendTone(r, s);
+  const col = {pos: 'var(--pos)', neg: 'var(--neg)', neu: 'var(--neu)', cau: 'var(--cau)'}[cls];
+  const ev = T.events.filter(e => e.i <= d && e.i > d - 20);
+  $('rd').innerHTML = `<div><div class="small mute">${X.s[d].t} 收盘 ${f2(X.cl[d])}</div><div class="big" style="color:${col}">${s}/8 条成立</div><div class="small mute">已判断 ${known} 条规则，${s} 条成立。</div></div>
+  <div class="kv"><span>距年内高点</span><span>${pct((X.cl[d] / T.hi[d] - 1) * 100)}</span><span>SMA${p.fast}</span><span>${f2(T.a[d])}</span></div>
+  <ul class="chk">${r.map((q, k) => `<li><b class="${q.ok == null ? 'na' : q.ok ? 'ok' : 'no'}">${q.ok == null ? '?' : q.ok ? '✓' : '✕'}</b><span>${k + 1}. ${q.name}</span><span class="v">${f2(q.x)} ${q.op} ${f2(q.y)}</span></li>`).join('')}</ul>
+  <div class="small"><span class="mute">近 20 日事件：</span>${ev.length ? ev.map(e => X.s[e.i].t.slice(5) + ' ' + e.label).join('、') : '无'}</div>`;
+}
+dayR.oninput = () => { main(); read(); score(); };
+const svg = $('main');
+const ptr = e => { if (!geo) return; const b = svg.getBoundingClientRect(); const i = Math.round((e.clientX - b.left - geo.ml) / (geo.W - geo.ml - geo.mr) * (n - 1)); dayR.value = Math.max(start, Math.min(n - 1, i)); dayR.oninput(); };
+svg.addEventListener('pointerdown', e => { ptr(e); svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', e => { if (e.buttons) ptr(e); });
+read();
+const rows = [
+  ['价格在两条长均线之上', '仍在长期下跌中的股票'],
+  ['中期均线在长期均线之上', '长期均线还压在上方的反弹'],
+  ['长期均线已经拐头向上', '刚从下跌转为横盘、尚未形成上升趋势'],
+  ['短期均线在两条长均线之上', '上涨只停留在最近几周'],
+  ['价格在短期均线之上', '短期已经转弱、正在回调'],
+  ['已经离开底部', '仍在底部区间徘徊'],
+  ['仍然靠近高点', '从高位腰斩后的反弹股'],
+  ['跑赢基准', '涨幅仅来自大盘普涨'],
+];
+$('rules').querySelector('tbody').innerHTML = T.rules[n - 1].map((q, k) => `<tr><td class="n">${k + 1}</td><td>${q.name}</td><td>${rows[k][0]}</td><td>${rows[k][1]}</td></tr>`).join('');
+const score = canvas('score', (W, H) => {
+  const d = +dayR.value, ml = 4, mr = 44, mt = 8, mb = 24, x = sc(0, n - 1, ml, W - mr), y = sc(0, 8, H - mb, mt), bw = Math.max(1, (W - ml - mr) / n);
+  let o = [0, 4, 6, 7, 8].map(v => `<line x1="0" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${W - mr + 6}" y="${y(v) + 4}">${v}</text>`).join('');
+  for (let i = start; i < n; i++) { const s = T.score[i], c = s === 8 ? 'var(--pos)' : s >= p.neutral_score ? 'var(--neu)' : 'var(--cau)'; o += `<rect x="${x(i)}" y="${y(s)}" width="${bw + 0.3}" height="${H - mb - y(s)}" fill="${c}" opacity="${i <= d ? .8 : .25}"/>`; }
+  T.events.filter(e => e.label === '模板破坏').forEach(e => o += `<path d="M${x(e.i)} ${H - mb + 4}l-4 7h8z" fill="var(--neg)"/>`);
+  o += `<line x1="${x(d)}" x2="${x(d)}" y1="${mt}" y2="${H - mb}" stroke="var(--ink)"/><text x="${ml}" y="${H - 6}">每日得分（0–8）：绿色 8/8，灰色 ≥ ${p.neutral_score}，橙色更低</text>`;
+  return o;
+});
+$('ptab').innerHTML = FX.params('trend', [
+  ['fast', '短期日均线'], ['mid', '中期日均线'], ['slow', '长期日均线'], ['rising_days', '判断长期均线上行时回看的交易日数'],
+  ['year', '年内高低点的交易日窗口'], ['low_multiple', '收盘须不低于年内低点 × 此倍数'], ['high_multiple', '收盘须不低于年内高点 × 此倍数'],
+  ['neutral_score', '中性色的最低成立数；“模板破坏”的判定线'],
+]);
+}
+</script>
+</body>
+</html>
