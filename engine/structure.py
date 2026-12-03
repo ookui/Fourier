@@ -21,6 +21,9 @@ from engine.analysis import (
 )
 
 
+CHAN_FLOOR = pd.Timestamp("1980-01-01")
+
+
 def chan(d, tf, p):
     r = res("chan_" + tf.lower(), tf)
     r["params"] = p
@@ -29,6 +32,10 @@ def chan(d, tf, p):
     cfg = {k: p[k] for k in ("bi_strict", "bs_type", "print_warning", "trigger_step")}
     if tf == "D":
         d = d.tail(p["daily_window"])
+    # chan.py requires every bar to be later than its fixed 1980-01-01 sentinel.
+    d = d.loc[d.index > CHAN_FLOOR]
+    if d.empty:
+        return r
     lv = KL_TYPE.K_DAY if tf == "D" else KL_TYPE.K_WEEK
     token = frame.set(d)
     try:

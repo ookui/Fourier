@@ -83,3 +83,14 @@ class Indicators(unittest.TestCase):
         self.assertFalse(r["checks"][0]["passed"])
         self.assertFalse(r["checks"][-1]["passed"])
         self.assertEqual(r["status"]["tone"], "negative")
+
+    def test_chan_accepts_history_before_1980(self):
+        import numpy as np
+        from engine.structure import chan
+
+        idx = pd.date_range("1970-01-02", periods=900, freq="W-FRI")
+        c = 100 + 20 * np.sin(np.arange(900) / 9) + np.arange(900) * 0.05
+        d = pd.DataFrame(dict(open=c, high=c + 1, low=c - 1, close=c, volume=100.0), index=idx)
+        r = chan(d, "W", self.cfg["chan"])
+        self.assertGreater(r["metrics"][0]["value"], 0)
+        self.assertTrue(all(b["t1"] > "1980-01-01" for b in r["layers"][0]["data"]))
