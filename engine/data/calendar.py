@@ -32,3 +32,28 @@ def incomplete_week(inst, cfg, date):
     if i >= len(cal.sessions):
         return t.weekday() < 4
     return t.to_period("W-FRI") == cal.sessions[i].to_period("W-FRI")
+
+
+def _now(now):
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    return now.tz_localize("UTC") if now.tzinfo is None else now
+
+
+def trading(inst, cfg, now=None):
+    """The session in progress (open to close, lunch break included), else None."""
+    cal = calendar(cfg["markets"][symbols(inst)["region"]])
+    now = _now(now)
+    day = pd.Timestamp(now.tz_convert(cal.tz).date())
+    if not cal.is_session(day):
+        return None
+    if cal.session_open(day) <= now < cal.session_close(day):
+        return str(day.date())
+    return None
+
+
+def sessions(inst, cfg, after, through):
+    """Sessions in (after, through]."""
+    cal = calendar(cfg["markets"][symbols(inst)["region"]])
+    s = cal.sessions
+    s = s[(s > pd.Timestamp(after or "1900-01-01")) & (s <= pd.Timestamp(through))]
+    return [str(x.date()) for x in s]

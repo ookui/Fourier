@@ -77,7 +77,8 @@ struct HomeView: View {
       let s = support(r)
       return s["distance"].number.map { String(format: "%.1f%%", $0) } ?? "—"
     case "events": return r["events"].array.first?.text("label") ?? "—"
-    case "status": return r.text("status", "待更新")
+    case "status":
+      return r["provisional"].empty ? r.text("status", "待更新") : "盘中 " + String(r["provisional"].text("time").suffix(5))
     case "group": return r.text("group_name")
     case "template": return r.card("trend_template")["status"].text("label")
     case "mrs", "high_gap", "earn":
@@ -223,7 +224,8 @@ struct HomeView: View {
               HStack {
                 Badge(state: row.card("stage")["status"])
                 Spacer()
-                Text(row.text("last", "尚无行情")).font(.caption).foregroundStyle(.secondary)
+                Text(row["provisional"].empty ? row.text("last", "尚无行情") : "盘中 " + String(row["provisional"].text("time").suffix(5)))
+                  .font(.caption).foregroundStyle(row["provisional"].empty ? AnyShapeStyle(.secondary) : AnyShapeStyle(m.color("caution")))
               }
             }.panel().hoverHighlight(radius: 11, strength: 0.035)
           }.buttonStyle(.plain)

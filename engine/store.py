@@ -119,6 +119,57 @@ class Store:
         d.index = pd.DatetimeIndex(d.index)
         return d.astype(float)
 
+    PATCH = "·补齐"
+
+    def patched(self, i):
+        """Dates whose bar was filled from a secondary source while the primary lagged."""
+        return [
+            r["date"]
+            for r in self.rows(
+                "SELECT b.date FROM bars_daily b JOIN instruments i ON b.instrument_id=i.id AND b.gen=i.gen WHERE i.id=? AND b.source LIKE ? ORDER BY b.date",
+                (i, "%" + self.PATCH),
+            )
+        ]
+
+    def settled(self, i):
+        """Last bar written by the primary source."""
+        return self.one(
+            "SELECT max(b.date) AS d FROM bars_daily b JOIN instruments i ON b.instrument_id=i.id AND b.gen=i.gen WHERE i.id=? AND b.source NOT LIKE ?",
+            (i, "%" + self.PATCH),
+        ).get("d")
+
+    def patch_bars(self, i, rows, source, status, message):
+        """Appends closed sessions the primary source has not published yet. The factor carries
+        forward; the primary source's later bars replace these rows without a revision."""
+        with self.transaction() as db:
+            inst = self.inst(i)
+            gen = inst["gen"]
+            factor = db.execute(
+                "SELECT factor FROM adj_factors WHERE instrument_id=? AND gen=? ORDER BY date DESC LIMIT 1",
+                (i, gen),
+            ).fetchone()[0]
+            tag = source + self.PATCH
+            for r in rows:
+                db.execute(
+                    """INSERT INTO bars_daily(instrument_id,gen,date,open,high,low,close,volume,amount,source) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instrument_id,gen,date) DO UPDATE SET open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,volume=excluded.volume,amount=excluded.amount,source=excluded.source,fetched_at=CURRENT_TIMESTAMP""",
+                    (i, gen, r["date"], r["open"], r["high"], r["low"], r["close"], r["volume"], r.get("amount"), tag),
+                )
+                db.execute(
+                    "INSERT INTO adj_factors VALUES(?,?,?,?,?) ON CONFLICT(instrument_id,gen,date) DO UPDATE SET factor=excluded.factor,source=excluded.source",
+                    (i, gen, r["date"], factor, tag),
+                )
+            if rows:
+                db.execute(
+                    "UPDATE instruments SET revision=revision+1 WHERE id=?", (i,)
+                )
+            last = db.execute(
+                "SELECT max(date) FROM bars_daily WHERE instrument_id=? AND gen=?", (i, gen)
+            ).fetchone()[0]
+            db.execute(
+                "UPDATE sync_state SET last_bar_date=?,last_factor_date=?,status=?,message=? WHERE instrument_id=?",
+                (last, last, status, message, i),
+            )
+
     def state(self, i):
         return self.one("SELECT * FROM sync_state WHERE instrument_id=?", (i,))
 

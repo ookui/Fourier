@@ -53,6 +53,13 @@ def yahoo_chart(s, start, end, timeout):
         name=meta.get("longName") or meta.get("shortName"),
         currency=meta.get("currency"),
     )
+    if meta.get("regularMarketTime"):
+        profile["quote_time"] = (
+            datetime.fromtimestamp(
+                meta["regularMarketTime"], ZoneInfo(meta["exchangeTimezoneName"])
+            )
+            .strftime("%Y-%m-%d %H:%M:%S")
+        )
     if meta.get("firstTradeDate"):
         profile["list_date"] = (
             datetime.fromtimestamp(
@@ -237,6 +244,54 @@ def wind_quote(w, code):
     )
 
 
+def wind_bar(w, code):
+    """Today's bar from Wind WSQ: open, high, low, last and cumulative volume and amount."""
+    fields = "rt_date,rt_time,rt_open,rt_high,rt_low,rt_last,rt_vol,rt_amt"
+    r = w.wsq(code, fields)
+    got = {f.upper(): v[0] for f, v in zip(r.Fields or [], r.Data or []) if v}
+    price = got.get("RT_LAST")
+    if r.ErrorCode or not price or not got.get("RT_DATE"):
+        raise ValueError(f"Wind WSQ 未返回 {code} 的当日行情（错误码 {r.ErrorCode}）")
+    day = datetime.strptime(f"{int(got['RT_DATE']):08d}", "%Y%m%d")
+    clock = int(got.get("RT_TIME") or 0)
+    return [
+        dict(
+            date=day.strftime("%Y-%m-%d"),
+            open=got.get("RT_OPEN"),
+            high=got.get("RT_HIGH"),
+            low=got.get("RT_LOW"),
+            close=float(price),
+            volume=got.get("RT_VOL"),
+            amount=got.get("RT_AMT"),
+            time=day.strftime("%Y-%m-%d ") + f"{clock:06d}"[:2] + ":" + f"{clock:06d}"[2:4],
+        )
+    ]
+
+
+def yahoo_bars(s, start, end, cfg):
+    """Daily bars from Yahoo's chart endpoint; the current session's bar is included while it trades."""
+    d, profile = yahoo_chart(s, start, end, cfg["sync"]["timeout"])
+    d = d.dropna(subset=["close"])
+    # Yahoo serves single-precision prices; seven significant digits drop the noise.
+    def num(v, k):
+        if pd.isna(v):
+            return None
+        return float(v) if k == "volume" else float(f"{float(v):.7g}")
+
+    rows = [
+        dict(
+            date=str(t.date()),
+            **{k: num(r[k], k) for k in PRICES},
+            amount=None,
+            time="",
+        )
+        for t, r in d.iterrows()
+    ]
+    if rows and profile.get("quote_time", "")[:10] == rows[-1]["date"]:
+        rows[-1]["time"] = profile["quote_time"][:16]
+    return rows
+
+
 def perform(source, inst, action, start, end, cfg, wind_code=None):
     s = symbols(inst)
     if source == "windpy":
@@ -299,6 +354,8 @@ def perform(source, inst, action, start, end, cfg, wind_code=None):
             try:
                 if action == "quote":
                     return wind_quote(w, code)
+                if action == "live":
+                    return wind_bar(w, code)
                 v = wind_call(w, dict(s, wind=code), action, start, end)
                 if action == "history":
                     d, info = v
@@ -342,6 +399,10 @@ def perform(source, inst, action, start, end, cfg, wind_code=None):
         return {"yfinance": yf_history, "akshare": ak_history}[source](
             s, start, end, cfg
         )
+    if action == "live":
+        if source != "yfinance":
+            raise ValueError("该来源不提供当日行情")
+        return yahoo_bars(s, start, end, cfg)
     if source == "akshare" and action == "profile" and s["market"] == "HK":
         import akshare as ak
 

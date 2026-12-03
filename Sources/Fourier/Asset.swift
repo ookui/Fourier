@@ -156,10 +156,10 @@ struct Workbench: View {
           m.color((r["change"].number ?? 0) >= 0 ? "up_color" : "down_color"))
         if !m.home["readonly"].flag {
           Button {
-            Task { await m.synchronize(m.id, withBenchmark: true) }
+            Task { await m.synchronize(m.id, withBenchmark: true, live: true) }
           } label: {
             Label("更新", systemImage: "arrow.clockwise")
-          }.disabled(m.busy.contains(m.id)).help("增量更新本资产与基准")
+          }.disabled(m.busy.contains(m.id)).help("增量更新本资产与基准；交易时段内同时读取盘中价")
         }
         Menu {
           if !m.home["readonly"].flag {
@@ -172,10 +172,20 @@ struct Workbench: View {
         }.menuStyle(.borderlessButton).fixedSize().help("数据维护与资产资料")
       }
       HStack(spacing: 10) {
-        Text("日线截至 " + r.text("last", "尚无行情"))
+        if r["provisional"].empty {
+          Text("日线截至 " + r.text("last", "尚无行情"))
+        } else {
+          Text("收盘日线截至 " + r["state"].text("last_bar_date", "—"))
+        }
         Text(inst.text("primary_source", "待取数"))
         Text(m.rows.first(where: { $0.selfID == m.id })?.text("status", "待更新") ?? "待更新")
         if r["partial"].flag { Text("本周未完成") }
+        if !r["provisional"].empty {
+          let p = r["provisional"]
+          Text("盘中 " + p.text("time", p.text("date")) + " · " + p.text("source"))
+            .foregroundStyle(m.color("caution"))
+            .help("现价按假设收盘计入分析，未写入日线库。缠论买卖点、周线阶段与放量突破以收盘为准，收盘前可能变化。")
+        }
         if !r["state"]["message"].string.isEmpty {
           Text(r["state"]["message"].string).lineLimit(1).help(r["state"]["message"].string)
         }
@@ -244,7 +254,7 @@ struct Workbench: View {
         layers: allLayers.filter(enabled) + scenarioLayers,
         count: tf == "W" && period > 0 ? max(1, period / 5) : period, focus: focus,
         highlights: highlight, focusRevision: focusRevision, seriesKey: tf, rangeID: period, logScale: logScale,
-        window: $window,
+        window: $window, picking: anchorMode && m.method == "avwap",
         onPick: { date in
           if anchorMode, m.method == "avwap" {
             chosen = date

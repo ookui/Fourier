@@ -28,7 +28,11 @@ struct PriceChart: View {
   /// Price axis on a logarithmic scale: equal percentage moves span equal heights.
   var logScale = false
   var window: Binding<DateWindow?>? = nil
+  /// A click picks a date (anchor mode) instead of toggling the crosshair.
+  var picking = false
   var onPick: ((String) -> Void)?
+  /// Crosshair mode: a click on the chart shows the pointer's value and date on the axes.
+  @ViewState private var crosshair = false
   @ViewState private var hoverFraction: Double?
   @ViewState private var hoverY: CGFloat?
   @ViewState private var viewport = ChartViewport()
@@ -84,6 +88,9 @@ struct PriceChart: View {
           }
           Text("量 " + b.v.formatted(.number.notation(.compactName))).foregroundStyle(.secondary)
           Spacer(minLength: 0)
+          if crosshair {
+            Text("十字光标 · 再次单击图表关闭").foregroundStyle(.secondary)
+          }
           Button { apply(presetViewport()) } label: { Image(systemName: "arrow.counterclockwise") }
             .buttonStyle(.borderless).help("恢复所选日期范围").accessibilityLabel("恢复所选日期范围")
         }.font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.65)
@@ -91,19 +98,23 @@ struct PriceChart: View {
           let width = max(1, g.size.width - 64)
           let step = width / Double(data.count)
           ZStack(alignment: .topLeading) {
-            Canvas { ctx, size in draw(ctx, size, data) }
+            Canvas { ctx, size in draw(ctx, size, data, hover: hover) }
             if let yy = hoverY, yy < g.size.height - 20 {
               Path { p in
                 p.move(to: .init(x: 0, y: yy))
                 p.addLine(to: .init(x: width, y: yy))
-              }.stroke(.secondary.opacity(0.52), style: .init(lineWidth: 0.8, dash: [3, 3]))
+              }.stroke(
+                Color.primary.opacity(crosshair ? 0.55 : 0.3),
+                style: .init(lineWidth: crosshair ? 0.9 : 0.8, dash: crosshair ? [] : [3, 3]))
             }
             if let h = hover, h < data.count {
               Path { p in
                 let x = (Double(h) + 0.5) * step
                 p.move(to: .init(x: x, y: 0))
                 p.addLine(to: .init(x: x, y: g.size.height - 20))
-              }.stroke(.secondary.opacity(0.7), style: .init(lineWidth: 0.8, dash: [3, 3]))
+              }.stroke(
+                Color.primary.opacity(crosshair ? 0.55 : 0.4),
+                style: .init(lineWidth: crosshair ? 0.9 : 0.8, dash: crosshair ? [] : [3, 3]))
             }
             ChartInput(zoom: { scale, anchor in
               viewport.zoom(by: scale, at: anchor, minimum: Int(m.home["ui"]["min_bars"].number ?? 8))
@@ -112,7 +123,11 @@ struct PriceChart: View {
               hoverY = p?.y
               hoverFraction = p.map { $0.x / width }
             }, pick: { x in
-              onPick?(data[min(data.count - 1, max(0, Int(x / step)))].date)
+              if picking {
+                onPick?(data[min(data.count - 1, max(0, Int(x / step)))].date)
+              } else {
+                crosshair.toggle()
+              }
             }, step: { direction in
               // Zoom on the time axis around the pointer, or the latest bar when the pointer is away.
               viewport.zoom(
@@ -122,7 +137,7 @@ struct PriceChart: View {
               return true
             })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("股价图，点击后可用上下方向键缩放")
+            .accessibilityLabel("股价图。单击开关十字光标，上下方向键缩放")
             .accessibilityValue("\(data.first!.date) 至 \(data.last!.date)，\(data.count) 根 K 线")
             .padding(.trailing, 64)
           }
@@ -150,7 +165,7 @@ struct PriceChart: View {
     }
   }
 
-  func draw(_ context: GraphicsContext, _ size: CGSize, _ d: [Candle]) {
+  func draw(_ context: GraphicsContext, _ size: CGSize, _ d: [Candle], hover: Int? = nil) {
     guard let first = d.first, let last = d.last else { return }
     let w = max(1, size.width - 64)
     let h = max(10, size.height - 24)
@@ -431,5 +446,46 @@ struct PriceChart: View {
     if !focus.isEmpty, focus >= first.date, focus <= last.date {
       stroke(.init(x: x(focus), y: 0), .init(x: x(focus), y: h), m.accent, 1.5, true)
     }
+    // Crosshair: value at the pointer on the right axis, its date on the bottom axis.
+    if crosshair, let hy = hoverY.map(Double.init), let hi = hover, hi < d.count {
+      let ground = m.color("action")
+      func tag(_ text: String, right: Bool, at position: Double) {
+        let t = context.resolve(
+          Text(text).font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(.white))
+        let sz = t.measure(in: CGSize(width: 220, height: 20))
+        let rect =
+          right
+          ? CGRect(x: w + 1, y: position - sz.height / 2 - 2, width: max(62, sz.width + 8), height: sz.height + 4)
+          : CGRect(
+            x: min(max(0, position - sz.width / 2 - 4), max(0, w - sz.width - 8)), y: size.height - 18,
+            width: sz.width + 8, height: sz.height + 4)
+        context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(ground))
+        context.draw(t, at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center)
+      }
+      var value: String?
+      if hy <= bottom {
+        value = String(format: "%.2f", inv(thi - (thi - tlo) * hy / bottom))
+      } else if hy >= bottom + 5, hy <= bottom + volH + 5 {
+        value = (maxVol * (bottom + volH + 5 - hy) / volH).formatted(.number.notation(.compactName))
+      } else {
+        let sh = (h - subTop) / Double(max(1, subs.count))
+        for (n, pane) in subs.enumerated() {
+          let top = subTop + Double(n) * sh
+          if hy >= top, hy <= top + sh, let b = bounds[pane] {
+            value = String(format: "%.2f", b.0 + (b.1 - b.0) * (1 - (hy - top - 3) / max(1, sh - 6)))
+          }
+        }
+      }
+      if let value { tag(value, right: true, at: min(max(hy, 8), h)) }
+      tag(crosshairDate(d[hi].date), right: false, at: (Double(hi) + 0.5) * step)
+    }
+  }
+
+  /// 2026-09-23 → 2026/09/23(三)
+  func crosshairDate(_ day: String) -> String {
+    guard let date = parseDay(day) else { return day }
+    let names = ["日", "一", "二", "三", "四", "五", "六"]
+    let weekday = Calendar(identifier: .gregorian).component(.weekday, from: date)
+    return day.replacingOccurrences(of: "-", with: "/") + "(" + names[(weekday - 1) % 7] + ")"
   }
 }

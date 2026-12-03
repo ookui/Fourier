@@ -133,18 +133,55 @@ class Service:
         for row in self.s.rows("SELECT id FROM instruments"):
             self.compute(row["id"])
 
+    def live_bar(self, i):
+        """Today's unclosed bar fetched on a manual update, while history has not reached it."""
+        last = self.s.state(i).get("last_bar_date") or ""
+        try:
+            r = self.s.one("SELECT * FROM live_bars WHERE instrument_id=?", (i,))
+        except Exception:
+            return None
+        return r if r and r["date"] > last else None
+
+    def frame(self, i, asof=None):
+        """Daily history; without a cutoff date the unclosed bar is appended with the last factor."""
+        raw = self.s.frame(i, asof)
+        r = None if asof else self.live_bar(i)
+        if r and len(raw):
+            row = {k: float(r[k]) for k in ("open", "high", "low", "close", "volume")}
+            row["factor"] = float(raw.factor.iloc[-1])
+            raw = pd.concat([raw, pd.DataFrame([row], index=pd.DatetimeIndex([r["date"]]))])
+            raw.index.name = "date"
+        return raw
+
+    def provisional(self, i):
+        r = self.live_bar(i)
+        if not r:
+            return None
+        return dict(
+            date=r["date"],
+            close=r["close"],
+            source=r["source"],
+            time=r["quote_time"] or r["fetched_at"],
+        )
+
     def version(self, i):
         s = self.s
         inst = s.inst(i)
         b = s.inst(inst["bench_id"])
         state = s.state(i)
+        live = [
+            (x or {}).get(k, "")
+            for x in (self.live_bar(i), self.live_bar(b["id"]))
+            for k in ("date", "close", "quote_time")
+        ]
         return "|".join(
             map(
                 str,
-                [
+                live
+                + [
                     state.get("last_bar_date", ""),
                     state.get("last_factor_value", ""),
-                    "studies-v4",
+                    "studies-v5",
                     inst["revision"],
                     b["id"],
                     b["revision"],
@@ -188,8 +225,9 @@ class Service:
                 if saved:
                     return json.loads(saved["body"])
         cfg = merge(json.loads(json.dumps(s.cfg)), params or {})
-        raw = s.frame(i, asof)
-        bench = s.frame(inst["bench_id"], asof)
+        raw = self.frame(i, asof)
+        bench = self.frame(inst["bench_id"], asof)
+        provisional = None if asof else self.provisional(i)
         date = str(raw.index[-1].date()) if len(raw) else ""
         partial = incomplete_week(i, cfg, date)
         earnings = s.rows(
@@ -201,16 +239,21 @@ class Service:
         )
         by = run(raw, bench, cfg, earnings, anchors, inst["list_date"], asof, partial)
         if inst["market"] in ("IDX", "FUT") and by["avwap"]["status"]["code"] == "noearn":
+            headline = "指数与期货没有财报，参照 52 周高低点、年初和自定义锚点。"
             by["avwap"].update(
                 status=dict(code="noearn", label="无财报锚", tone="neutral"),
-                headline="指数与期货没有财报，参照 52 周高低点、年初和自定义锚点。",
+                headline=headline,
             )
+            by["summary"]["notes"] = [
+                "无财报锚 · " + headline if n.startswith("缺财报日期") else n
+                for n in by["summary"]["notes"]
+            ]
         for r in by.values():
             r["data_version"] = v if live else date
         # Keep even a disappearing signal visible after reopening the same version.
         for k in ("chan_d", "chan_w"):
             r = by[k]
-            if live and not s.readonly and date:
+            if live and not s.readonly and date and not provisional:
                 prev = s.one(
                     "SELECT * FROM chan_bsp_history WHERE instrument_id=? AND timeframe=? ORDER BY rowid DESC LIMIT 1",
                     (i, k),
@@ -237,6 +280,7 @@ class Service:
             last=date,
             events=events,
             partial=partial,
+            provisional=provisional,
             close=float(raw.close.iloc[-1]) if len(raw) else None,
             change=float(adjust(raw).close.pct_change().iloc[-1] * 100)
             if len(raw) > 1
@@ -249,7 +293,7 @@ class Service:
                         "INSERT INTO analysis_cache VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(instrument_id,method,timeframe,params_hash) DO UPDATE SET data_version=excluded.data_version,result_json=excluded.result_json,computed_at=CURRENT_TIMESTAMP",
                         (i, k, r["timeframe"], "default", v, packed(r)),
                     )
-                    if k in ("chan_d", "chan_w") and date:
+                    if k in ("chan_d", "chan_w") and date and not provisional:
                         db.execute(
                             "INSERT OR IGNORE INTO chan_bsp_history(instrument_id,timeframe,version,bsp_json,events) VALUES(?,?,?,?,?)",
                             (i, k, v, json.dumps(r["points"]), json.dumps(r["events"])),
@@ -310,7 +354,7 @@ class Service:
         s = self.s
         tf = a.get("tf") or ("W" if m in ("stage", "chan_w") else "D")
         asof = a.get("as_of") or None
-        raw = s.frame(i, asof)
+        raw = self.frame(i, asof)
         q = adjust(raw)
         b = q if a.get("adj", "qfq") == "qfq" else raw
         overlays = a.get("overlays", [a["overlay"]] if a.get("overlay") else [])
@@ -321,7 +365,7 @@ class Service:
         )
         if m == "environment":
             i = s.inst(i)["bench_id"]
-            raw = s.frame(i, asof)
+            raw = self.frame(i, asof)
             q = adjust(raw)
             b = q
             r = self.compute(i, asof, method="stage").copy()
@@ -394,6 +438,7 @@ class Service:
             partial=incomplete_week(i, s.cfg, str(b.index[-1].date()))
             if len(b)
             else False,
+            provisional=None if asof else self.provisional(a["id"]),
             doc=(docs / (doc + ".md")).read_text(),
             entries=row_notes(s, a["id"], m),
             anchors=s.rows(
@@ -496,7 +541,7 @@ class Service:
         if op == "chart":
             from engine.analysis import line
 
-            frame = s.frame(i)
+            frame = self.frame(i)
             d = adjust(frame) if a.get("adj", "qfq") == "qfq" else frame
             if a.get("tf") == "W":
                 d = weekly(d)
@@ -510,7 +555,9 @@ class Service:
             with s.compute_lock:
                 return self.detail(a)
         if op == "sync":
-            msg = sync(s, i, a.get("mode", "incremental"), a.get("source"))
+            msg = sync(
+                s, i, a.get("mode", "incremental"), a.get("source"), live=bool(a.get("live"))
+            )
             with s.compute_lock:
                 self.compute(i)
             return dict(message=msg)

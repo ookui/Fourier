@@ -19,6 +19,7 @@ class StorageTest(unittest.TestCase):
         self.i = self.s.add("NVDA")
         self.s.cfg["sources"]["US"] = ["yfinance"]
         self.history = [bar("2024-01-02"), bar("2024-01-03")]
+        self.live = []
         self.calls = []
 
     def tearDown(self):
@@ -28,6 +29,8 @@ class StorageTest(unittest.TestCase):
 
     def fetch(self, s, src, i, act, start, end):
         self.calls.append((src, act, start, end))
+        if act == "live":
+            return [dict(b, time=b["date"] + " 15:00") for b in self.live if start <= b["date"] <= end]
         if act == "history":
             return dict(
                 rows=[b for b in self.history if start <= b["date"] <= end],
@@ -86,6 +89,68 @@ class StorageTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             self.s.commit_bars(self.i, [dict(date="2024-02-01")], "windpy", True)
         self.assertTrue(before.equals(self.s.frame(self.i)))
+
+    def test_fill_when_primary_lags(self):
+        self.s.cfg["sources"]["wind"]["mode"] = "off"
+        self.update()
+        self.live = [bar("2024-01-04", 12)]
+        msg = self.update("2024-01-04")
+        self.assertIn("补齐", msg)
+        self.assertEqual(self.s.patched(self.i), ["2024-01-04"])
+        self.assertEqual(self.s.settled(self.i), "2024-01-03")
+        state = self.s.state(self.i)
+        self.assertEqual((state["status"], state["last_bar_date"]), ("最新", "2024-01-04"))
+        self.assertEqual(list(self.s.frame(self.i).close), [10, 10, 12])
+        self.assertEqual(self.s.inst(self.i)["primary_source"], "yfinance")
+        # The primary source catches up with a different volume: rows are replaced, no revision.
+        gen = self.s.inst(self.i)["gen"]
+        self.history.append(bar("2024-01-04", 12.3, 150))
+        self.update("2024-01-04")
+        self.assertEqual(self.s.patched(self.i), [])
+        self.assertEqual(self.s.inst(self.i)["gen"], gen)
+        self.assertEqual(self.s.frame(self.i).close.iloc[-1], 12.3)
+        self.assertFalse(self.s.rows("SELECT * FROM source_changes"))
+
+    def test_lag_without_fill(self):
+        self.s.cfg["sources"]["wind"]["mode"] = "off"
+        self.update()
+        msg = self.update("2024-01-04")
+        self.assertIn("补齐失败", msg)
+        state = self.s.state(self.i)
+        self.assertEqual((state["status"], state["last_bar_date"]), ("滞后", "2024-01-03"))
+
+    def test_live_bar_kept_apart(self):
+        import engine.sync as sync_module
+        from engine.service import Service
+
+        self.s.cfg["sources"]["wind"]["mode"] = "off"
+        self.update()
+        self.live = [bar("2024-01-04", 13)]
+        original = sync_module.trading
+        sync_module.trading = lambda *a, **k: "2024-01-04"
+        try:
+            msg = sync(self.s, self.i, cutoff="2024-01-03", fetcher=self.fetch, live=True)
+        finally:
+            sync_module.trading = original
+        self.assertIn("盘中", msg)
+        self.assertEqual(len(self.s.frame(self.i)), 2)
+        self.s.db.close()
+        del self.s.local.conn
+        self.s.lock.close()
+        svc = Service(self.tmp.name)
+        try:
+            frame = svc.frame(self.i)
+            self.assertEqual(list(frame.close), [10, 10, 13])
+            self.assertEqual(len(svc.frame(self.i, "2024-01-04")), 2)
+            self.assertEqual(svc.provisional(self.i)["close"], 13)
+            v = svc.version(self.i)
+            svc.s.commit_bars(self.i, [bar("2024-01-04", 13.5)], "yfinance")
+            self.assertIsNone(svc.provisional(self.i))
+            self.assertNotEqual(svc.version(self.i), v)
+        finally:
+            svc.s.db.close()
+            svc.s.lock.close()
+            self.s = Store(self.tmp.name)
 
     def test_lock(self):
         other = Store(self.tmp.name)

@@ -422,7 +422,7 @@ struct ResearchLocation: Equatable {
     visit(ResearchLocation(practice: practice, page: "asset", group: group, id: target))
     await loadOverview(target)
     guard id == target, engine === e, !home["readonly"].flag else { return }
-    await synchronize(target, withBenchmark: true)
+    await synchronize(target, withBenchmark: true, live: true)
   }
 
   func loadOverview(_ target: String) async {
@@ -441,7 +441,7 @@ struct ResearchLocation: Equatable {
 
   func synchronize(
     _ target: String, mode: String = "incremental", source: String? = nil,
-    withBenchmark: Bool = false
+    withBenchmark: Bool = false, live: Bool = false
   ) async {
     guard !busy.contains(target), let e = engine else { return }
     busy.insert(target)
@@ -454,6 +454,10 @@ struct ResearchLocation: Equatable {
       var args: [String: Any] = ["id": target, "mode": mode]
       if let source {
         args["source"] = source
+      }
+      // A manual update also reads the unclosed bar while the market trades.
+      if live {
+        args["live"] = true
       }
       let bench = rows.first { $0["id"].string == target }?["bench_id"].string ?? ""
       if withBenchmark, !bench.isEmpty, bench != target, !busy.contains(bench) {
@@ -486,7 +490,7 @@ struct ResearchLocation: Equatable {
     for (n, row) in items.enumerated() {
       guard batchID == token else { return }
       progress = "更新 \(n + 1)/\(items.count) · " + row["code"].string
-      await synchronize(row["id"].string)
+      await synchronize(row["id"].string, live: !staleOnly)
     }
     if batchID == token {
       progress = ""

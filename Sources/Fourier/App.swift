@@ -46,7 +46,7 @@ import SwiftUI
       }
       CommandMenu("研究") {
         Button("全部资产") { model.showHome() }.keyboardShortcut("1")
-        Button("更新当前资产") { Task { await model.synchronize(model.id, withBenchmark: true) } }
+        Button("更新当前资产") { Task { await model.synchronize(model.id, withBenchmark: true, live: true) } }
           .disabled(model.id.isEmpty || model.home["readonly"].flag)
         Button("全部更新") { Task { await model.updateAll() } }.disabled(model.home["readonly"].flag)
         Divider()
@@ -377,7 +377,7 @@ struct RowMenu: View {
       Button("恢复资产") { Task { _ = await m.act("restore", ["id": row.selfID]) } }
     } else {
       if !m.home["readonly"].flag {
-        Button("增量更新") { Task { await m.synchronize(row.selfID, withBenchmark: true) } }
+        Button("增量更新") { Task { await m.synchronize(row.selfID, withBenchmark: true, live: true) } }
         Button("强制全量更新") { Task { await m.synchronize(row.selfID, mode: "full") } }
         Menu("切换数据源并全量比较") {
           ForEach(["windpy", "akshare", "yfinance"], id: \.self) { src in

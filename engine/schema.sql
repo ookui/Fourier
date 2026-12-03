@@ -12,3 +12,4 @@ CREATE TABLE IF NOT EXISTS analysis_cache(instrument_id TEXT,method TEXT,timefra
 CREATE TABLE IF NOT EXISTS overview_cache(instrument_id TEXT PRIMARY KEY,version TEXT,body TEXT);
 CREATE TABLE IF NOT EXISTS chan_bsp_history(instrument_id TEXT,timeframe TEXT,run_at TEXT DEFAULT CURRENT_TIMESTAMP,version TEXT,bsp_json TEXT,events TEXT,PRIMARY KEY(instrument_id,timeframe,version));
 CREATE TABLE IF NOT EXISTS source_changes(instrument_id TEXT,ts TEXT DEFAULT CURRENT_TIMESTAMP,reason TEXT,report TEXT);
+CREATE TABLE IF NOT EXISTS live_bars(instrument_id TEXT PRIMARY KEY,date TEXT,open REAL,high REAL,low REAL,close REAL,volume REAL,amount REAL,source TEXT,quote_time TEXT,fetched_at TEXT DEFAULT CURRENT_TIMESTAMP);
