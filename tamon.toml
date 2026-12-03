@@ -10,6 +10,7 @@ US = ["wind","yfinance"]
 HK = ["wind","akshare","yfinance"]
 CN = ["wind","akshare"]
 IDX = ["wind","akshare","yfinance"]
+FUT = ["wind","yfinance"]   # 期货连续合约：Wind 代码如 BTC.CME，公开源为 Yahoo 连续合约（BTC=F）
 [sources.wind]
 mode = "auto"
 [sync]
@@ -31,6 +32,7 @@ usage_days = 30
 US = "IDX:SPX"
 HK = "IDX:HSI"
 CN = "IDX:CSI300"
+FUT = "IDX:SPX"
 [stage]
 ma_weeks = 30
 short_weeks = 10
@@ -123,6 +125,7 @@ warn = "#D64545"
 US = "XNYS"
 HK = "XHKG"
 CN = "XSHG"
+FUT = "CMES"
 
 [cases]
 start = "2022-01-01"

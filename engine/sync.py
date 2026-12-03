@@ -83,7 +83,7 @@ def sync(store, i, mode="incremental", source=None, fetcher=fetch, cutoff=None):
                     raise ValueError("全量数据未覆盖已有末日")
                 if (
                     not last
-                    and inst["market"] != "IDX"
+                    and inst["market"] not in ("IDX", "FUT")
                     and (not info.get("name") or not info.get("list_date"))
                 ):
                     try:
@@ -130,7 +130,7 @@ def sync(store, i, mode="incremental", source=None, fetcher=fetch, cutoff=None):
                 )
             )
         )
-        if inst["market"] != "IDX" and (
+        if inst["market"] not in ("IDX", "FUT") and (
             not checked
             or (today - date.fromisoformat(checked)).days >= s["earnings_days"]
             or overdue

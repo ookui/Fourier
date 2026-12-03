@@ -169,7 +169,7 @@ def wind_call(w, s, action, start, end):
     code = s["wind"]
     if action == "history":
         fields = "open,high,low,close,volume,amt" + (
-            "" if s["market"] == "IDX" else ",adjfactor"
+            "" if s["market"] in ("IDX", "FUT") else ",adjfactor"
         )
         r = w.wsd(code, fields, start, end, "PriceAdj=U;Days=Trading")
         if r.ErrorCode:
@@ -177,7 +177,7 @@ def wind_call(w, s, action, start, end):
         d = pd.DataFrame(
             dict(zip(fields.split(","), r.Data)), index=pd.to_datetime(r.Times)
         ).rename(columns={"amt": "amount", "adjfactor": "factor"})
-        if s["market"] == "IDX":
+        if s["market"] in ("IDX", "FUT"):
             d["factor"] = 1.0
         return d, {}
     if action == "factors":
@@ -406,12 +406,17 @@ def perform(source, inst, action, start, end, cfg, wind_code=None):
     return {}
 
 
-def normalized(d, start, end, tolerance=0):
+def normalized(d, start, end, tolerance=0, settlement=False):
+    """`settlement`: futures closes are settlement prices and may sit outside the traded
+    high and low; the range is widened to include open and close instead of rejecting the bar."""
     import numpy as np
 
     d = indexed(d).loc[start:end].copy()
     cols = PRICES + ["factor"]
     d[cols] = d[cols].apply(pd.to_numeric, errors="coerce")
+    if settlement:
+        d["high"] = d[["high", "open", "close"]].max(axis=1)
+        d["low"] = d[["low", "open", "close"]].min(axis=1)
     # Provider suspension placeholders have no close. Reject malformed traded bars.
     d = d.dropna(subset=["close"])
     d = d[d.close > 0]

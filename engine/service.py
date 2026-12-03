@@ -144,7 +144,7 @@ class Service:
                 [
                     state.get("last_bar_date", ""),
                     state.get("last_factor_value", ""),
-                    "studies-v3",
+                    "studies-v4",
                     inst["revision"],
                     b["id"],
                     b["revision"],
@@ -200,6 +200,11 @@ class Service:
             (i,),
         )
         by = run(raw, bench, cfg, earnings, anchors, inst["list_date"], asof, partial)
+        if inst["market"] in ("IDX", "FUT") and by["avwap"]["status"]["code"] == "noearn":
+            by["avwap"].update(
+                status=dict(code="noearn", label="无财报锚", tone="neutral"),
+                headline="指数与期货没有财报，参照 52 周高低点、年初和自定义锚点。",
+            )
         for r in by.values():
             r["data_version"] = v if live else date
         # Keep even a disappearing signal visible after reopening the same version.
@@ -289,7 +294,7 @@ class Service:
                     row["status"] = "日历待更新"
         return dict(
             rows=records,
-            benchmarks=list(s.cfg["benchmarks"]["default"].values()),
+            benchmarks=list(dict.fromkeys(s.cfg["benchmarks"]["default"].values())),
             root=str(s.root),
             database=str(s.path),
             warning=s.warning,
@@ -414,6 +419,55 @@ class Service:
             )
         return r
 
+    def delete(self, i):
+        """Removes an asset the user added by mistake. Notes are exported first."""
+        s = self.s
+        if self.training:
+            raise ValueError("历史案例中的资产不可删除")
+        s.writeable()
+        if not s.one("SELECT id FROM instruments WHERE id=?", (i,)):
+            raise ValueError("资产不存在")
+        if i in s.cfg["benchmarks"]["default"].values():
+            raise ValueError("默认基准指数不可删除；可在配置中更换默认基准后再删除")
+        users = [
+            r["id"]
+            for r in s.rows(
+                "SELECT id FROM instruments WHERE bench_id=? AND id<>? ORDER BY id", (i, i)
+            )
+        ]
+        if users:
+            raise ValueError("以下资产以它为基准：" + "、".join(users) + "。请先更改它们的基准")
+        notes = s.rows(
+            "SELECT * FROM notes WHERE instrument_id=? ORDER BY method,updated_at", (i,)
+        )
+        export = ""
+        if notes:
+            folder = s.root / "已删除资产"
+            folder.mkdir(exist_ok=True)
+            stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
+            path = folder / (i.replace(":", "-") + "-" + stamp + ".md")
+            path.write_text(
+                "# "
+                + i
+                + " · 删除前导出的笔记\n\n"
+                + "\n\n".join(
+                    "## " + TITLES.get(n["method"], n["method"]) + " · " + n["updated_at"]
+                    + "\n\n" + n["body_md"]
+                    for n in notes
+                ),
+                encoding="utf-8",
+            )
+            export = str(path)
+        with s.transaction() as db:
+            for table in (
+                "bars_daily", "bars_daily_archive", "adj_factors", "factors_archive",
+                "earnings_events", "custom_anchors", "notes", "sync_state", "analysis_cache",
+                "overview_cache", "chan_bsp_history", "source_changes",
+            ):
+                db.execute(f"DELETE FROM {table} WHERE instrument_id=?", (i,))
+            db.execute("DELETE FROM instruments WHERE id=?", (i,))
+        return dict(export=export)
+
     def handle(self, op, a):
         s = self.s
         i = a.get("id", "")
@@ -460,6 +514,8 @@ class Service:
             with s.compute_lock:
                 self.compute(i)
             return dict(message=msg)
+        if op == "delete":
+            return self.delete(i)
         if op in ("archive", "restore", "edit"):
             bench = parse(a["bench"]) if op == "edit" and a.get("bench") else None
             if bench:

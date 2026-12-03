@@ -512,6 +512,22 @@ struct ResearchLocation: Equatable {
     visit(ResearchLocation(practice: practice, page: "asset", group: group, id: id, selected: next + [method]))
   }
 
+  /// Asset waiting for the user to confirm deletion.
+  @Published var pendingDelete = J()
+
+  func deleteAsset(_ row: J) async {
+    let target = row.selfID
+    do {
+      let r = try await call("delete", ["id": target])
+      backHistory.removeAll { $0.id == target }
+      forwardHistory.removeAll { $0.id == target }
+      if id == target { showHome(group) }
+      let export = r["export"].string
+      notice = "已删除 " + row.text("name", target) + (export.isEmpty ? "" : "。笔记已导出至 " + export)
+      await refresh()
+    } catch { alert = error.localizedDescription }
+  }
+
   func act(_ op: String, _ args: [String: Any]) async -> Bool {
     do {
       _ = try await call(op, args)

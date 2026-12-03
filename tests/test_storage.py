@@ -105,8 +105,34 @@ class StorageTest(unittest.TestCase):
             ("920001", "CN:920001.BJ"),
             ("BRK.B", "US:BRK.B"),
             ("SPX", "IDX:SPX"),
+            ("BTC.CME", "FUT:BTC.CME"),
+            ("btc.cme", "FUT:BTC.CME"),
+            ("BTC=F", "FUT:BTC.CME"),
+            ("GC.CMX", "FUT:GC.CMX"),
         ]:
             self.assertEqual(parse(inp), out)
+
+    def test_futures_symbols_and_settlement_bars(self):
+        from engine.data.symbols import symbols
+        from engine.data.adapters.providers import normalized
+        import pandas as pd
+
+        s = symbols("FUT:BTC.CME")
+        self.assertEqual((s["region"], s["yfinance"], s["wind"], s["currency"]), ("FUT", "BTC=F", "BTC.CME", "USD"))
+        self.assertEqual(defaults()["markets"]["FUT"], "CMES")
+        i = self.s.add("BTC.CME")
+        self.assertEqual(self.s.inst(i)["bench_id"], "IDX:SPX")
+        self.assertEqual(latest(i, defaults(), "2026-12-03T21:59:00Z"), "2026-12-02")
+        self.assertEqual(latest(i, defaults(), "2026-12-03T22:00:00Z"), "2026-12-03")
+        # CME settlement can sit outside the day's traded high and low.
+        d = pd.DataFrame(
+            dict(open=[59230.0], high=[59425.0], low=[59230.0], close=[59735.0], volume=[11494.0], factor=[1.0]),
+            index=pd.to_datetime(["2026-12-02"]),
+        )
+        with self.assertRaises(ValueError):
+            normalized(d, "2026-12-01", "2026-12-03")
+        row = normalized(d, "2026-12-01", "2026-12-03", settlement=True)[0]
+        self.assertEqual((row["high"], row["low"], row["close"]), (59735.0, 59230.0, 59735.0))
 
     def test_market_clock(self):
         c = defaults()

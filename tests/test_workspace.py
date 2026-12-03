@@ -158,3 +158,51 @@ class ChartPreferenceTests(unittest.TestCase):
             finally:
                 service.s.db.close()
                 service.s.lock.close()
+
+
+class DeleteTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.workspace = Service(self.temp.name)
+
+    def tearDown(self):
+        self.workspace.s.db.close()
+        self.workspace.s.lock.close()
+        self.temp.cleanup()
+
+    def test_delete_removes_asset_and_exports_notes(self):
+        s = self.workspace.s
+        i = self.workspace.handle("add", {"query": "AAPL"})["id"]
+        self.workspace.handle("save_note", {"id": i, "method": "stage", "body": "误加的资产"})
+        result = self.workspace.handle("delete", {"id": i})
+        self.assertFalse(s.one("SELECT id FROM instruments WHERE id=?", (i,)))
+        for table in ("notes", "custom_anchors", "earnings_events", "sync_state", "overview_cache"):
+            self.assertFalse(s.one(f"SELECT 1 AS x FROM {table} WHERE instrument_id=?", (i,)), table)
+        self.assertIn("误加的资产", Path(result["export"]).read_text())
+        # Benchmarks stay; the market environment cards depend on them.
+        self.assertTrue(s.one("SELECT id FROM instruments WHERE id='IDX:SPX'"))
+
+    def test_delete_without_notes_writes_nothing(self):
+        i = self.workspace.handle("add", {"query": "MSFT"})["id"]
+        self.assertEqual(self.workspace.handle("delete", {"id": i})["export"], "")
+
+    def test_benchmarks_are_protected(self):
+        self.workspace.handle("add", {"query": "AAPL"})
+        with self.assertRaisesRegex(ValueError, "默认基准"):
+            self.workspace.handle("delete", {"id": "IDX:SPX"})
+        self.workspace.handle("add", {"query": "NDX"})
+        self.workspace.handle("edit", {"id": "US:AAPL", "name": "Apple", "group": "观察", "bench": "NDX"})
+        with self.assertRaisesRegex(ValueError, "US:AAPL"):
+            self.workspace.handle("delete", {"id": "IDX:NDX"})
+
+    def test_practice_cases_cannot_be_deleted(self):
+        practice = tempfile.TemporaryDirectory()
+        try:
+            service = Service(practice.name, training=True)
+            with self.assertRaisesRegex(ValueError, "历史案例"):
+                service.handle("delete", {"id": "US:NVDA"})
+            service.s.db.close()
+            service.s.lock.close()
+        finally:
+            practice.cleanup()
+

@@ -206,6 +206,25 @@ struct Shell: View {
         InstrumentForm(edit: m.sheet == "edit")
       }
     }
+    .confirmationDialog(
+      "删除" + m.pendingDelete.text("name", m.pendingDelete.selfID) + "？",
+      isPresented: Binding(get: { !m.pendingDelete.empty }, set: { if !$0 { m.pendingDelete = J() } }),
+      titleVisibility: .visible
+    ) {
+      let row = m.pendingDelete
+      Button("删除", role: .destructive) { Task { await m.deleteAsset(row) } }
+      if !row["archived"].flag {
+        Button("改为归档") {
+          Task {
+            _ = await m.act("archive", ["id": row.selfID])
+            if m.id == row.selfID { m.showHome() }
+          }
+        }
+      }
+      Button("取消", role: .cancel) {}
+    } message: {
+      Text("将永久删除 \(m.pendingDelete.selfID) 的行情、复权因子、财报日、锚点和分析记录，不能撤销。已有笔记会先导出到工作目录的“已删除资产”文件夹。只是暂时不看的话，可以改为归档。")
+    }
     .alert(
       "Fourier",
       isPresented: Binding(
@@ -376,6 +395,10 @@ struct RowMenu: View {
           m.showHome()
         }
       }
+    }
+    if !m.practice, !m.home["readonly"].flag {
+      Divider()
+      Button("删除资产…", role: .destructive) { m.pendingDelete = row }
     }
   }
 }

@@ -40,7 +40,7 @@ struct InstrumentForm: View {
       Grid(alignment: .leading, horizontalSpacing: 15, verticalSpacing: 12) {
         GridRow {
           Text("代码")
-          TextField("NVDA、700、600519 或 SPX", text: $query).disabled(edit)
+          TextField("NVDA、700、600519、SPX 或 BTC.CME", text: $query).disabled(edit)
         }
         GridRow {
           Text("名称")
@@ -68,6 +68,10 @@ struct InstrumentForm: View {
           TextField("可选，YYYY-MM-DD", text: $listed)
         }
       }.textFieldStyle(.roundedBorder)
+      if !edit {
+        Text("股票填代码即可；期货用 Wind 风格代码：BTC.CME、ETH.CME、ES.CME、NQ.CME、GC.CMX、SI.CMX、HG.CMX、CL.NYM（连续合约）。")
+          .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
       if !error.isEmpty {
         Text(error).foregroundStyle(.red)
       }

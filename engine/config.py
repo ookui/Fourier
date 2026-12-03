@@ -110,7 +110,7 @@ def validate_config(settings):
     wind.pop("bridge_url", None)
     if wind["mode"] not in ["auto", "windpy", "off"]:
         raise ValueError("未知 Wind 模式")
-    for market in ("US", "HK", "CN", "IDX"):
+    for market in ("US", "HK", "CN", "IDX", "FUT"):
         if not isinstance(cfg["sources"][market], list) or any(
             s not in ("wind", "akshare", "yfinance") for s in cfg["sources"][market]
         ):

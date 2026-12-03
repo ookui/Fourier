@@ -21,6 +21,7 @@ def process(args):
                     args["start"],
                     args["end"],
                     args["cfg"]["sync"]["quote_rounding_relative"],
+                    settlement=symbols(args["inst"])["market"] == "FUT",
                 ),
                 profile=info,
             )
