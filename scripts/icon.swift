@@ -1,13 +1,25 @@
 import AppKit
 
-// Usage: swift icon.swift <iconset-dir> <bg,c1,c2,c3> [style]
-// Styles: ribbon (default: three harmonics woven on one centre line, tapered ends) · prism · rows · lens · halo · square · spectrum · epicycle
+// Usage: swift icon.swift <iconset-dir> <bg,c1,c2,c3> [style] [spec-json]
+// Spec styles (spec-json from [ui.icon_styles.<style>]): paper (default) · night · teal · single —
+//   three harmonic light ribbons (1×, 3×, 5×) twisting on one centre line, with their sum, a soft
+//   square wave, drawn through them as one line that is thick on the plateaus and thin on the edges.
+// Palette styles (bg,c1,c2,c3): ribbon · prism · rows · lens · halo · square · spectrum · epicycle
 func color(_ hex: Substring) -> NSColor {
   let n = UInt32(hex.drop(while: { $0 == "#" }), radix: 16)!
   return NSColor(srgbRed: CGFloat(n >> 16) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
 }
 let palette = CommandLine.arguments[2].split(separator: ",").map(color)
-let style = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "ribbon"
+let style = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "paper"
+/// Spec style parameters, as JSON from [ui.icon_styles.<style>]; nil for palette styles.
+let spec: [String: Any]? = {
+  guard CommandLine.arguments.count > 4,
+    let obj = try? JSONSerialization.jsonObject(with: Data(CommandLine.arguments[4].utf8)) as? [String: Any],
+    !obj.isEmpty
+  else { return nil }
+  return obj
+}()
+let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 let dir = URL(fileURLWithPath: CommandLine.arguments[1])
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 let space = CGColorSpaceCreateDeviceRGB()
@@ -50,6 +62,7 @@ func gradientStroke(_ g: CGContext, _ p: CGPath, _ w: CGFloat, from: Double, to:
 
 func draw(_ g: CGContext) {
   let box = CGRect(x: 32, y: 32, width: 448, height: 448)
+  if let spec { drawSpec(g, spec, box); return }
   let bg = palette[0]
   let light = (bg.usingColorSpace(.sRGB)?.brightnessComponent ?? 0) > 0.6
   g.saveGState()
@@ -226,6 +239,175 @@ func draw(_ g: CGContext) {
     for (j, r) in rows.enumerated() {
       stroke(g, wave(g, x0: 106, width: 300, mid: r.y) { sin($0 * 2 * .pi * r.freq) * r.amp }, palette[j + 1], r.width)
     }
+  }
+  g.restoreGState()
+  if light {
+    g.addPath(CGPath(roundedRect: box.insetBy(dx: 1.5, dy: 1.5), cornerWidth: 99, cornerHeight: 99, transform: nil))
+    g.setStrokeColor(NSColor(white: 0, alpha: 0.10).cgColor)
+    g.setLineWidth(3)
+    g.strokePath()
+  }
+}
+
+// MARK: Spec styles
+
+
+func cg(_ hex: String, _ alpha: Double = 1) -> CGColor {
+  let n = UInt32(hex.drop(while: { $0 == "#" }), radix: 16) ?? 0
+  return CGColor(
+    srgbRed: CGFloat(n >> 16) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255,
+    alpha: CGFloat(alpha))
+}
+
+func brightness(_ hex: String) -> Double {
+  let n = UInt32(hex.drop(while: { $0 == "#" }), radix: 16) ?? 0
+  return Double(max(n >> 16, n >> 8 & 255, n & 255)) / 255
+}
+
+func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
+  let t = min(1, max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+/// 0 at both ends of the stroke, 1 in between; `a` is the length of each taper (fraction of the stroke).
+func taper(_ u: Double, _ a: Double) -> Double { smoothstep(0, a, u) * smoothstep(1, 1 - a, u) }
+
+/// Central differences, one-sided at the ends.
+func derivative(_ v: [Double]) -> [Double] {
+  let n = v.count
+  return (0..<n).map { i -> Double in
+    if i == 0 { return v[1] - v[0] }
+    if i == n - 1 { return v[n - 1] - v[n - 2] }
+    return (v[i + 1] - v[i - 1]) / 2
+  }
+}
+
+/// Gaussian smoothing over samples, edges padded with the end values.
+func gaussian(_ v: [Double], _ sigma: Int) -> [Double] {
+  let r = 3 * sigma
+  var kernel = (-r...r).map { (i: Int) -> Double in exp(-0.5 * pow(Double(i) / Double(sigma), 2)) }
+  let total = kernel.reduce(0, +)
+  kernel = kernel.map { $0 / total }
+  let n = v.count
+  return (0..<n).map { i -> Double in
+    var acc = 0.0
+    for (j, k) in kernel.enumerated() { acc += k * v[min(n - 1, max(0, i + j - r))] }
+    return acc
+  }
+}
+
+/// A variable-width stroke as a union of discs stamped along the path (no self-intersecting
+/// outlines where a wide band turns tightly). Fill or clip with the non-zero rule.
+func brushPath(_ xs: [Double], _ ys: [Double], _ ws: [Double], step: Double = 0.6) -> CGPath {
+  let p = CGMutablePath()
+  var next = 0.0
+  for i in 0..<(xs.count - 1) {
+    let dx = xs[i + 1] - xs[i], dy = ys[i + 1] - ys[i]
+    let len = hypot(dx, dy)
+    var d = next
+    while d <= len {
+      let f = len > 0 ? d / len : 0
+      let w = ws[i] + (ws[i + 1] - ws[i]) * f
+      if w > 0.05 {
+        p.addEllipse(in: CGRect(x: xs[i] + dx * f - w / 2, y: ys[i] + dy * f - w / 2, width: w, height: w))
+      }
+      d += step
+    }
+    next = d - len
+  }
+  return p
+}
+
+/// Fills `path` with a horizontal gradient from x0 to x1.
+func fillGradient(
+  _ g: CGContext, _ path: CGPath, _ stops: [(Double, CGColor)], x0: Double, x1: Double,
+  blend: CGBlendMode = .normal
+) {
+  g.saveGState()
+  g.addPath(path)
+  g.clip()
+  g.setBlendMode(blend)
+  let gradient = CGGradient(
+    colorsSpace: srgb, colors: stops.map { $0.1 } as CFArray, locations: stops.map { CGFloat($0.0) })!
+  g.drawLinearGradient(
+    gradient, start: CGPoint(x: x0, y: 0), end: CGPoint(x: x1, y: 0),
+    options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+  g.restoreGState()
+}
+
+func drawSpec(_ g: CGContext, _ p: [String: Any], _ box: CGRect) {
+  func num(_ key: String, _ fallback: Double) -> Double { (p[key] as? NSNumber)?.doubleValue ?? fallback }
+  func nums(_ key: String, _ fallback: [Double]) -> [Double] {
+    (p[key] as? [NSNumber])?.map { $0.doubleValue } ?? fallback
+  }
+  let tile = p["tile"] as? [String] ?? ["#FFFFFF", "#ECEEF4"]
+  let light = brightness(tile[0]) > 0.6
+  g.saveGState()
+  g.addPath(CGPath(roundedRect: box, cornerWidth: 100, cornerHeight: 100, transform: nil))
+  g.clip()
+  g.drawLinearGradient(
+    CGGradient(colorsSpace: srgb, colors: [cg(tile[0]), cg(tile[1])] as CFArray, locations: [0, 1])!,
+    start: CGPoint(x: 256, y: 480), end: CGPoint(x: 256, y: 32), options: [])
+  if let back = p["backglow"] as? String {
+    let centre = CGPoint(x: 256, y: 262)
+    g.drawRadialGradient(
+      CGGradient(
+        colorsSpace: srgb, colors: [cg(back, num("backglow_alpha", 0.2)), cg(back, 0)] as CFArray,
+        locations: [0, 1])!,
+      startCenter: centre, startRadius: 0, endCenter: centre, endRadius: 230, options: [])
+  }
+
+  // One window for all four curves: 1.5 periods by default, so the square wave shows three edges.
+  let n = 1600, x0 = 72.0, w = 368.0, mid = 256.0
+  let periods = num("periods", 1.5), start = num("start", -0.25), amp = num("amplitude", 88)
+  let us = (0..<n).map { Double($0) / Double(n - 1) }
+  let xs = us.map { x0 + $0 * w }
+  let ts = us.map { start + $0 * periods }
+
+  // Harmonics 1×, 3×, 5× of the square wave, amplitude 4/(πk). Each is a ribbon whose width
+  // breathes with |cos| of half its phase, so it reads as a band turning in space.
+  let blend: CGBlendMode = (p["blend"] as? String) == "screen" ? .screen : .multiply
+  let colours = p["harmonics"] as? [[String]] ?? []
+  let alphas = nums("alpha", [0.9, 0.8, 0.7]), widths = nums("widths", [52, 30, 19])
+  let twist = [0.2, 1.3, 2.4]
+  for (j, order) in [1.0, 3.0, 5.0].enumerated() where j < colours.count {
+    let ys = ts.map { (t: Double) -> Double in mid + amp * 4 / Double.pi * sin(2 * Double.pi * order * t) / order }
+    let ws = (0..<n).map { (i: Int) -> Double in
+      let half: Double = Double.pi * order * ts[i] + twist[j]
+      return widths[j] * (0.12 + 0.88 * abs(cos(half))) * taper(us[i], 0.17) + 0.3
+    }
+    let c = colours[j], a = alphas[j]
+    fillGradient(
+      g, brushPath(xs, ys, ws),
+      [(0, cg(c[0], 0)), (0.18, cg(c[0], a)), (0.82, cg(c[1], a)), (1, cg(c[1], 0))],
+      x0: x0, x1: x0 + w, blend: blend)
+  }
+
+  // Their sum, abstracted as a soft square wave (tanh of the fundamental): thick where flat,
+  // thin on the edges, width taken from the smoothed slope.
+  let sharp = 4.2
+  let sq = ts.map { (t: Double) -> Double in mid + amp * 0.84 * tanh(sharp * sin(2 * Double.pi * t)) / tanh(sharp) }
+  let dy = derivative(sq), dx = derivative(xs)
+  let slope = gaussian((0..<n).map { dy[$0] / dx[$0] }, 10).map { abs($0) }
+  let lw = nums("line_width", [7, 2.6])
+  let wl = (0..<n).map { (i: Int) -> Double in
+    (lw[1] + (lw[0] - lw[1]) * exp(-slope[i] * slope[i])) * taper(us[i], 0.13) + 0.3
+  }
+  if let glow = p["glow"] as? String {
+    for (extra, a) in [(26.0, 0.045), (14.0, 0.08), (7.0, 0.15)] {
+      g.addPath(brushPath(xs, sq, wl.map { $0 + extra }))
+      g.setFillColor(cg(glow, a))
+      g.fillPath()
+    }
+  }
+  let line = p["line"] as? [String] ?? ["#141A33", "#141A33"]
+  fillGradient(g, brushPath(xs, sq, wl), [(0, cg(line[0])), (1, cg(line[line.count - 1]))], x0: x0, x1: x0 + w)
+
+  let sheen = num("sheen", 0)
+  if sheen > 0 {
+    g.drawLinearGradient(
+      CGGradient(colorsSpace: srgb, colors: [cg("#FFFFFF", sheen), cg("#FFFFFF", 0)] as CFArray, locations: [0, 1])!,
+      start: CGPoint(x: 256, y: 480), end: CGPoint(x: 256, y: 300), options: [])
   }
   g.restoreGState()
   if light {

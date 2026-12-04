@@ -46,7 +46,7 @@ def current_config_text(path):
     ui = tomllib.loads(text).get("ui", {})
     version = ui.get("palette_version", 1)
     template = defaults()["ui"]
-    if version not in (1, 2):
+    if version not in (1, 2, 3):
         return text
     old = dict(
         accent="#176B73",
@@ -56,10 +56,14 @@ def current_config_text(path):
         negative="#974B42",
         caution="#B0751E",
     )
-    if version == 2:
+    if version == 3:
+        old = {}
+    elif version == 2:
         old = dict(background="#E0EDF4", sidebar="#DAE4F3")
     elif ui.get("up_color") == "#d23f31" and ui.get("down_color") == "#1a9a5b":
         old.update(up_color="#d23f31", down_color="#1a9a5b")
+    # Icon (palette 4): woven 1×, 2×, 3× ribbon → paper style (1×, 3×, 5× light ribbons and their soft square wave).
+    old.update(icon_colors=["#FFFFFF", "#E39A0B", "#10A08E", "#E2506B"], icon_style="ribbon")
     changes = {
         k: json.dumps(template[k]) for k, value in old.items() if ui.get(k) == value
     }
@@ -145,6 +149,9 @@ def validate_config(settings):
         )
     ] + cfg["ui"]["palette"] + cfg["ui"]["icon_colors"]
     colors += list(cfg["ui"]["method_colors"].values()) + list(cfg["ui"]["scenario_colors"].values())
+    for spec in cfg["ui"].get("icon_styles", {}).values():
+        colors += spec.get("tile", []) + spec.get("line", []) + [c for pair in spec.get("harmonics", []) for c in pair]
+        colors += [spec[k] for k in ("glow", "backglow") if k in spec]
     if any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in colors):
         raise ValueError("颜色使用 #RRGGBB 格式")
     return cfg

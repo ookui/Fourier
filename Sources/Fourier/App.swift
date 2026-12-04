@@ -258,44 +258,17 @@ struct Shell: View {
   }
 }
 
-/// App mark: three harmonics (1×, 2×, 3×) woven on one centre line as tapered ribbons,
-/// as in scripts/icon.swift style "ribbon". Colours from [ui] icon_colors.
+/// App mark: the bundle's own icon, rendered at build time by scripts/icon.swift from
+/// [ui] icon_style, so the sidebar and the Dock always show the same drawing.
+/// The icon canvas keeps 32 of 512 units of margin around the tile; scale it so the tile fills the frame.
 struct Brand: View {
-  @EnvironmentObject var m: Model
   var body: some View {
-    let hex = m.home["ui"]["icon_colors"].array.map(\.string)
-    let colors = (hex.count == 4 ? hex : ["#FFFFFF", "#E39A0B", "#10A08E", "#E2506B"]).map { Color(hex: $0) }
-    Canvas { c, s in
-      let r = CGRect(origin: .zero, size: s)
-      let tile = Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: s.width * 0.23)
-      c.fill(tile, with: .color(colors[0]))
-      c.stroke(tile, with: .color(.black.opacity(0.12)), lineWidth: 1)
-      // Icon drawing space is 512 with the tile at 32…480 and y pointing up.
-      func pt(_ x: Double, _ y: Double) -> CGPoint {
-        CGPoint(x: (x - 32) / 448 * s.width, y: (1 - (y - 32) / 448) * s.height)
-      }
-      let x0 = 58.0, w = 396.0, mid = 256.0
-      let freqs: [Double] = [1, 2, 3]
-      let amps: [Double] = [132, 95, 64]
-      let widths: [Double] = [47, 37, 29]
-      for j in [2, 1, 0] {
-        var upper = [CGPoint](), lower = [CGPoint]()
-        for i in 0...90 {
-          let x: Double = Double(i) / 90
-          let e: Double = pow(sin(Double.pi * x), 1.25)
-          let phase: Double = x * 2 * Double.pi * freqs[j]
-          let y: Double = sin(phase) * amps[j] * e
-          let half: Double = widths[j] / 2 * pow(e, 0.75)
-          let dy: Double = cos(phase) * amps[j] * e * 2 * Double.pi * freqs[j] / w
-          let len: Double = sqrt(1 + dy * dy)
-          upper.append(pt(x0 + x * w - half * dy / len, mid + y + half / len))
-          lower.append(pt(x0 + x * w + half * dy / len, mid + y - half / len))
-        }
-        var ribbon = Path()
-        ribbon.addLines(upper + lower.reversed())
-        ribbon.closeSubpath()
-        c.fill(ribbon, with: .color(colors[j + 1].opacity(0.92)))
-      }
+    GeometryReader { geo in
+      Image(nsImage: NSApp.applicationIconImage)
+        .resizable()
+        .interpolation(.high)
+        .frame(width: geo.size.width * 512 / 448, height: geo.size.height * 512 / 448)
+        .position(x: geo.size.width / 2, y: geo.size.height / 2)
     }
   }
 }

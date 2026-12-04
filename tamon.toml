@@ -83,7 +83,7 @@ template_weak = 6       # 风控：趋势模板低于此条数记为警示
 warn_many = 3           # 风控：达到此警示数显示为多项警示
 [ui]
 theme = "light"
-palette_version = 3
+palette_version = 4
 red_up = false
 min_bars = 8
 up_color = "#1a9a5b"
@@ -99,8 +99,8 @@ replay = "#E2711D"         # 回放模式开启时的颜色
 ink = "#383838"
 background = "#F4F4F5"
 sidebar = "#EBEBED"
-icon_colors = ["#FFFFFF","#E39A0B","#10A08E","#E2506B"]   # 图标：底色、基波、二次谐波、三次谐波
-icon_style = "ribbon"     # 图标样式：ribbon（三条谐波在同一中线交织、两端收尖）、prism、rows
+icon_colors = ["#FFFFFF","#F0704F","#B95FD9","#4F8DF0"]   # 三步引导序号色（取纸本图标三条谐波的饱和色）；首项为底色，旧式图标 ribbon 等也用这四色
+icon_style = "paper"      # 图标样式：paper 纸本、night 夜光、teal 深青、single 单周期（参数见 [ui.icon_styles]），或旧式 ribbon、prism、rows
 palette = ["#317F89","#C08539","#76659F","#4A76AC","#9E626A","#748549","#83694B","#57767D"]
 ranges = [126,252,756,1260,0]
 [ui.method_colors]
@@ -121,6 +121,67 @@ reduce = "#E2711D"
 pass = "#2F9E5E"
 fail = "#E2711D"
 warn = "#D64545"
+[ui.icon_styles.paper]
+# 图标：三条谐波 1×、3×、5× 化作翻转的光带在同一中线上叠加，其和（软化的方波）以一条线穿过。
+# tile 图块上下渐变；blend 光带混合（multiply 正片叠底用于浅底，screen 滤色用于深底）；
+# harmonics 每条光带自左向右的两色；alpha 不透明度；widths 最大宽度；line 方波线左右两色；
+# line_width 平台处与跳变边的线宽；glow 方波线辉光；backglow 背后径向光；sheen 顶部高光；
+# periods 显示周期数，start 起始相位（周期）；amplitude 振幅。绘图空间 512，图块占 32–480。
+tile = ["#FFFFFF", "#ECEEF4"]
+blend = "multiply"
+harmonics = [["#FFC38A", "#FF8A80"], ["#FF9ED2", "#B79BFF"], ["#8FE3FF", "#8FA8FF"]]
+alpha = [0.95, 0.85, 0.8]
+widths = [52, 30, 19]
+line = ["#141A33", "#141A33"]
+line_width = [7, 2.6]
+periods = 1.5
+start = -0.25
+amplitude = 88
+[ui.icon_styles.night]
+tile = ["#1E2656", "#04050B"]
+blend = "screen"
+harmonics = [["#FFB347", "#FF5E62"], ["#FF4FB8", "#8E5CFF"], ["#36E2FF", "#3D7BFF"]]
+alpha = [0.92, 0.78, 0.68]
+widths = [52, 30, 19]
+line = ["#FFFFFF", "#FFFFFF"]
+line_width = [7.5, 2.8]
+glow = "#FFFFFF"
+backglow = "#4B5BFF"
+backglow_alpha = 0.22
+sheen = 0.06
+periods = 1.5
+start = -0.25
+amplitude = 88
+[ui.icon_styles.teal]
+tile = ["#103440", "#02080B"]
+blend = "screen"
+harmonics = [["#FFB347", "#FF6B6B"], ["#4FFFD0", "#1FB5FF"], ["#B38CFF", "#FF6FD8"]]
+alpha = [0.92, 0.76, 0.66]
+widths = [52, 30, 19]
+line = ["#FFE6B5", "#FFFFFF"]
+line_width = [7.5, 2.8]
+glow = "#FFE8B0"
+backglow = "#2EC4B6"
+backglow_alpha = 0.16
+sheen = 0.06
+periods = 1.5
+start = -0.25
+amplitude = 88
+[ui.icon_styles.single]
+tile = ["#1E2656", "#04050B"]
+blend = "screen"
+harmonics = [["#FFB347", "#FF5E62"], ["#FF4FB8", "#8E5CFF"], ["#36E2FF", "#3D7BFF"]]
+alpha = [0.92, 0.78, 0.68]
+widths = [60, 34, 22]
+line = ["#FFFFFF", "#FFFFFF"]
+line_width = [7.5, 2.8]
+glow = "#FFFFFF"
+backglow = "#4B5BFF"
+backglow_alpha = 0.22
+sheen = 0.06
+periods = 1.0
+start = 0.0
+amplitude = 94
 [markets]
 US = "XNYS"
 HK = "XHKG"

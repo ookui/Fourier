@@ -132,7 +132,7 @@ def schema():
                 F("theme", "外观", "choice", options=[dict(value="light", label="浅色"), dict(value="dark", label="深色")]),
                 F("red_up", "涨跌配色", "choice", options=[dict(value=False, label="绿涨红跌"), dict(value=True, label="红涨绿跌")]),
                 F("min_bars", "图表最少K线", help="缩放时至少显示的K线数。", unit="根"),
-                F("icon_style", "图标样式", "choice", options=[dict(value="ribbon", label="谐波丝带"), dict(value="prism", label="棱镜"), dict(value="rows", label="横条")],
+                F("icon_style", "图标样式", "choice", options=[dict(value="paper", label="纸本"), dict(value="night", label="夜光"), dict(value="teal", label="深青"), dict(value="single", label="单周期"), dict(value="ribbon", label="谐波丝带（旧）")],
                   help="重新构建应用后生效。"),
                 F("up_color", "上涨色", "color"), F("down_color", "下跌色", "color"),
                 F("accent", "主色", "color"), F("control", "控件强调色", "color"), F("action", "按钮色", "color"),

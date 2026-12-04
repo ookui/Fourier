@@ -125,11 +125,32 @@ class ChartPreferenceTests(unittest.TestCase):
                     f'sidebar = "{sidebar}"\nred_up = true\nup_color = "#129449"\n'
                 )
                 ui = load(Path(folder))["ui"]
-                self.assertEqual(ui["palette_version"], 3)
+                self.assertEqual(ui["palette_version"], 4)
                 self.assertEqual(ui["background"], "#F4F4F5")
                 self.assertEqual(ui["sidebar"], expected)
                 self.assertTrue(ui["red_up"])
                 self.assertEqual(ui["up_color"], "#129449")
+
+    def test_ribbon_icon_upgrades_to_paper_unless_customised(self):
+        from engine.config import load
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tamon.toml"
+            ribbon = '["#FFFFFF","#E39A0B","#10A08E","#E2506B"]'
+            for colors, style, expected_style in [
+                (ribbon, "ribbon", "paper"),
+                ('["#121A2E","#FF6B47","#2DD4BF","#8B8CFF"]', "prism", "prism"),
+            ]:
+                path.write_text(
+                    f'[ui]\npalette_version = 3\nicon_colors = {colors}  # 图标\nicon_style = "{style}"\n'
+                )
+                ui = load(Path(folder))["ui"]
+                self.assertEqual(ui["palette_version"], 4)
+                self.assertEqual(ui["icon_style"], expected_style)
+                if style == "ribbon":
+                    self.assertEqual(ui["icon_colors"], ["#FFFFFF", "#F0704F", "#B95FD9", "#4F8DF0"])
+                else:
+                    self.assertEqual(ui["icon_colors"][0], "#121A2E")
 
     def test_upgrade_and_persist_workspace_colors(self):
         from engine.config import current_config_text, load
