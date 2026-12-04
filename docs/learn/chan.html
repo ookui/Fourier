@@ -5,20 +5,67 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>缠论</title>
 <link rel="stylesheet" href="common.css">
+<style>
+.like{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13.5px;margin-top:8px}
+.lvl{display:inline-block;font-size:12px;font-weight:600;padding:0 7px;border-radius:9px;color:#fff;white-space:nowrap}
+.terms{display:grid;gap:8px;font-size:13.5px}
+.terms b{display:block;font-size:12.5px;color:var(--mute);font-weight:600}
+</style>
 </head>
 <body>
 <div class="page">
 <div class="crumb"></div>
-<h1>缠论：把K线逐级归并成笔、线段和中枢，再找买卖点</h1>
-<p class="lead">前面几种方法都依赖均线或成交量，缠论只看走势本身的结构。它先去掉K线之间的包含关系，用分型标出局部高低点，连成笔；笔再组成线段，重叠的部分形成中枢；最后比较前后两段走势的力度，判断转折。Fourier 使用开源引擎 chan.py，日线和周线各算一遍。下面用一段示意走势，按八步依次拆开。</p>
+<h1>缠论：把走势拆成笔、线段和中枢，看平衡区在哪里、力量是否衰竭</h1>
+<p class="lead">前面几种方法依赖均线或成交量，缠论只看价格走势本身。它是一套确定的分段规则：先把K线归并成笔和线段，使走势可以按单元比较；再用三笔重叠的区间（中枢）标出多空暂时平衡的位置；最后比较前后两段同向走势的力度，判断走势是否接近转折。由此回答三个问题：当前走势处在哪一级别的哪一段；最近的平衡区在哪里，价格在它上方、内部还是下方；这一段同向走势是否在衰竭。Fourier 使用开源引擎 chan.py，对日线、周线分别计算。</p>
 
 <section>
 <h2>八步看懂一段走势</h2>
+<p>可以把缠论看作给走势加标点：K线是字，笔是词，线段是句子，中枢是段落里反复出现的主题。下面用一段先跌、止跌、再回升的示意走势，按步骤逐层拆开。</p>
 <div class="grid">
 <div class="card"><div class="ctl" style="margin:0 0 6px" id="steps"></div><div class="fig tall"><svg id="main" role="img" aria-label="缠论结构示意"></svg></div></div>
 <div class="card rd"><h3 id="stT"></h3><div id="stX" style="font-size:14px"></div></div>
 </div>
 <p class="sample">示意数据：人为设计的一段先跌、背驰、再回升的走势，共 <span id="nbar"></span> 根日K。结构点按设计给出，包含处理和分型由页面按缠论规则实际计算。</p>
+</section>
+
+<section>
+<h2>中枢：多空拉锯的平衡区，与价值区同属一类</h2>
+<div class="two">
+<div>
+<p>中枢由连续三笔的重叠部分构成：上沿 ZG 取三笔高点中的最低者，下沿 ZD 取三笔低点中的最高者。多空在这个区间里交手三次，都没有把价格推出对方的防线，因此这一区间代表一段平衡。</p>
+<p>成交量分布中的价值区描述的也是平衡区，只是度量方法不同。两者经常落在相近的价位，区别在于中枢只看价格的往返，不看成交量和停留时间。</p>
+</div>
+<div class="scroll"><table><thead><tr><th></th><th>中枢</th><th>价值区</th></tr></thead><tbody>
+<tr><td>依据</td><td>三笔价格区间的重叠</td><td>70% 成交量所在的价格区间</td></tr>
+<tr><td>不看什么</td><td>成交量、停留时间</td><td>走势的先后顺序</td></tr>
+<tr><td>离开并被接受</td><td>三类买点：向上离开后回抽不回中枢</td><td>收盘在区外持续，回踩不回区内</td></tr>
+<tr><td>离开失败</td><td>回抽进入中枢，中枢延伸</td><td>收回价值区，常走向另一侧</td></tr>
+<tr><td>进入价位梯</td><td>日线、周线最近中枢的上下沿</td><td>POC、VAH、VAL、HVN</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section>
+<h2>中枢之后的四种走法</h2>
+<p>中枢形成以后，价格只有两种去向：留在中枢附近继续拉锯，或者离开。离开之后是否被确认，看回抽的那一笔有没有回到中枢。下面四段走势共用同一个中枢 [97, 102]，之后按不同剧本推进。拖动滑块或播放，右侧按规则逐笔给出判断。</p>
+<div class="grid">
+<div class="card"><div class="ctl" style="margin-top:0"><span class="seg" id="zsSeg"></span></div><div class="fig tall"><svg id="zsv" role="img" aria-label="中枢之后的四种走法"></svg></div>
+<div class="ctl"><button id="zsPlay" type="button">▶ 逐笔播放</button><span class="small mute">已走</span><input id="zsR" type="range" aria-label="推进笔数"><span class="small" id="zsN" style="min-width:44px"></span></div></div>
+<div class="card rd" id="zsRd"></div>
+</div>
+<p class="sample">示意数据：笔的端点按剧本设计，K线由端点生成。判断规则按教科书定义：向上离开中枢的一笔之后，回抽的一笔低点高于 ZG 为三类买点，跌回 ZG 以下为离开失败，中枢延伸；向下对称。chan.py 的实现还要求这些笔处在线段的特定位置，结果可能与此处的简化判断有出入。</p>
+</section>
+
+<section>
+<h2>背驰：价格创了新低，下跌的力度是否在衰减</h2>
+<p>背驰比较两段同向走势的力度：价格创出新低，推动这段下跌的动能却比上一段小，说明卖方力量在减弱。好比爬楼梯：楼层越高，呼吸越急，后劲越弱。力度用 MACD 衡量，常见两种口径：绿柱面积（这段下跌累计的动能）和绿柱峰值（这段下跌最猛的一刻）。拖动下面两个滑块，改变第二段下跌的长度和深度，比较两种口径的结论。</p>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="dv" role="img" aria-label="背驰实验"></svg></div>
+<div class="ctl"><span class="small mute">第二段下跌的天数</span><input id="dvN" type="range" min="4" max="26" value="8" aria-label="第二段下跌天数"><span class="small" id="dvNO" style="min-width:36px"></span></div>
+<div class="ctl"><span class="small mute">第二段创新低的幅度</span><input id="dvD" type="range" min="1" max="26" value="4" aria-label="新低幅度"><span class="small" id="dvDO" style="min-width:36px"></span></div></div>
+<div class="card rd" id="dvRd"></div>
+</div>
+<div class="card" style="margin-top:14px"><h3>Fourier 按背驰过滤一类买卖点</h3><p class="small" style="margin:0 0 6px">一类买点要求两个条件：向下线段的最后一笔跌破线段内最后一个中枢；这一笔的 MACD 力度不超过进入该中枢那一笔的 <span class="pv" data-k="divergence_rate"></span> 倍。默认口径为笔内同向柱面积（<code>macd_algo = <span class="pv" data-k="macd_algo"></span></code>），即每一笔从起点到终点、与笔方向一致的 MACD 柱面积之和；比例上限 <code>divergence_rate = <span class="pv" data-k="divergence_rate"></span></code> 表示离开中枢的一笔力度不强于进入中枢的一笔。盘整一类点（1p）同样比较最后一笔和前一个同向笔。卖点对称。</p><p class="small" style="margin:0">没有背驰的一类点不再记录，依附于它的二类、类二和三类买卖点随之不出现，因为 chan.py 中这些点都以已记录的一类点为前提。力度口径和比例上限可以在设置的“缠论”中调整：口径可选柱峰值（chan.py 默认）或半段柱面积（chan.py 的 area，进入笔从起点、离开笔从终点起累加连续同号柱）；比例上限大于 100 时不再过滤，恢复 chan.py 的默认行为。</p></div>
 </section>
 
 <section>
@@ -28,19 +75,44 @@
 <div class="ctl"><span class="small mute">推进到第</span><input id="liveR" type="range" aria-label="推进K线"><span class="small mute" id="liveN"></span></div></div>
 <div class="card rd" id="liveRd"></div>
 </div>
-<p class="small" style="margin-top:10px">最后一笔的终点要等反方向的分型出现、并且隔开足够的K线才能确认。确认之前，图上这一笔画成虚线，依附在它上面的结构标记带问号，例如 <code>2买?</code>。资产页回放时可以逐根推进，看着它移动；事件页会列出相邻两次计算之间“新出现”和“已消失”的标记。</p>
+<p class="small" style="margin-top:10px">最后一笔的终点要等反方向的分型出现、并且隔开足够的K线才能确认。确认之前，图上这一笔画成虚线，依附在它上面的结构标记带问号，例如 <code>2买?</code>。资产页回放时可以逐根推进，观察终点的移动；事件页列出相邻两次计算之间“新出现”和“已消失”的标记。走势末端的结论最容易被修正。</p>
 </section>
 
 <section>
 <h2>Fourier 识别的六类买卖点</h2>
-<p>配置 <code>bs_type = "<span id="bst"></span>"</code>。图上的标记沿用 chan.py 的写法，数字和字母后面接“买”或“卖”，例如 <code>1买</code>、<code>2s卖</code>、<code>3a买</code>，多个类别重合时用斜杠连接。</p>
-<div class="scroll"><table><thead><tr><th>标记</th><th>名称</th><th>形成条件</th><th>位置与风险</th></tr></thead><tbody>
-<tr><td>1</td><td>一类买卖点</td><td>至少两个同向中枢构成趋势，离开最后一个中枢的一段与前一段相比出现背驰</td><td>位置最好，当下无法确认，风险最高</td></tr>
-<tr><td>1p</td><td>盘整背驰一类点</td><td>只有一个中枢的盘整走势中出现背驰</td><td>同上，力度判断更弱，可靠性更低</td></tr>
-<tr><td>2</td><td>二类买卖点</td><td>一类点之后第一次反向走势结束：买点不创新低，卖点不创新高</td><td>转折已有初步确认，止损可放在一类点外侧</td></tr>
-<tr><td>2s</td><td>类二买卖点</td><td>二类点之后、仍在新中枢内再次出现的不破前低（前高）的回调点</td><td>错过二类点后的替代位置</td></tr>
-<tr><td>3a</td><td>三类买卖点（中枢在一类点之后）</td><td>一类点之后形成新中枢，价格离开中枢后回抽不回到中枢区间</td><td>趋势确认度最高，位置也最高</td></tr>
-<tr><td>3b</td><td>三类买卖点（中枢在一类点之前）</td><td>离开的中枢形成于一类点之前，同样以回抽不进中枢为准</td><td>同上</td></tr>
+<p>配置 <code>bs_type = "<span id="bst"></span>"</code>。图上的标记沿用 chan.py 的写法，数字和字母后面接“买”或“卖”，例如 <code>1买</code>、<code>2s卖</code>、<code>3a买</code>，多个类别重合时用斜杠连接。下表以买点为例，卖点对称。</p>
+<div class="scroll"><table><thead><tr><th>标记</th><th>名称</th><th>chan.py 默认设置下的形成条件</th><th>位置 / 确认度</th><th>止损参照</th></tr></thead><tbody>
+<tr><td>1</td><td>一类买点</td><td>向下线段的最后一笔跌破线段内最后一个中枢（该中枢至少含两笔），且这一笔的 MACD 力度不超过进入该中枢那一笔（背驰）</td><td>位置最低；确认度最低，当下无法确认</td><td>无结构参照，只能用固定比例</td></tr>
+<tr><td>1p</td><td>盘整一类点</td><td>线段内没有符合条件的中枢，最后一笔比前一个同向笔创新低，且力度不超过前一个同向笔</td><td>位置最低；确认度低于一类点</td><td>同上</td></tr>
+<tr><td>2</td><td>二类买点</td><td>一类点之后，第一次向上一笔结束，接着向下的一笔不创新低（回撤幅度小于前一笔）</td><td>位置居中；转折已有初步确认</td><td>一类点低点下方</td></tr>
+<tr><td>2s</td><td>类二买点</td><td>二类点之后，在新的中枢范围内再次出现不破前低的回调低点</td><td>位置居中；确认度与二类点相近</td><td>二类点低点下方</td></tr>
+<tr><td>3a</td><td>三类买点（中枢在一类点之后）</td><td>一类点之后形成的中枢被向上离开，回抽一笔的低点高于中枢上沿</td><td>位置最高；确认度最高，趋势已经展开</td><td>中枢上沿 ZG 下方</td></tr>
+<tr><td>3b</td><td>三类买点（中枢在一类点之前）</td><td>离开的中枢形成于一类点之前，同样以回抽不进中枢为准</td><td>位置最高；确认度同上</td><td>同上</td></tr>
+</tbody></table></div>
+<p class="small mute" style="margin-top:8px">位置与确认度此消彼长：一类点离底部最近，但当下最不确定；三类点要等趋势展开、回抽完成才出现，位置最高，失败时的止损也最清楚。</p>
+</section>
+
+<section>
+<h2>分析意义：确定的分段、平衡区和力度比较</h2>
+<p>缠论的价值，首先在于它把“这段走势算几段、转折在哪”变成有确定答案的问题。同一组K线交给同一个引擎，得到同一组笔、线段和中枢，不同时间、不同人看到的结构一致，可以回放，也可以统计。其次，中枢和价值区一样标出平衡区，三类买点与价值区的“离开并被接受”逻辑相同。最后，背驰把价格新低与动能衰减放在一起比较，提供观察趋势末端的一个角度。</p>
+<div class="scroll" style="margin-top:6px"><table><thead><tr><th>判断</th><th>可信度</th><th>说明</th></tr></thead><tbody>
+<tr><td>同一组K线得到同一套结构</td><td><span class="lvl" style="background:var(--pos)">大概率成立</span></td><td>规则确定，结果可复现。前提是固定实现，不同软件在笔、线段的细节上互有出入。</td></tr>
+<tr><td>走势末端的结构会被修正</td><td><span class="lvl" style="background:var(--pos)">大概率成立</span></td><td>最后一笔、最后一段要等后续K线确认，末端的标记可能移动或消失，确认必然滞后。</td></tr>
+<tr><td>三类买卖点：离开中枢后回抽不回，趋势延续的可能性较高</td><td><span class="lvl" style="background:var(--cau)">有依据的推测</span></td><td>与价值区“被接受”的逻辑一致，止损位置明确；公开的严格统计检验较少。</td></tr>
+<tr><td>二类买卖点：回撤不创新低，转折得到初步确认</td><td><span class="lvl" style="background:var(--cau)">有依据的推测</span></td><td>与“更高的低点”同义，风险可以用一类点的价位界定。</td></tr>
+<tr><td>一类买卖点（背驰）能预示反转</td><td><span class="lvl" style="background:var(--neu)">不确定</span></td><td>动能背离作为反转信号的证据并不一致，强趋势中可以连续多次背驰而不反转。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>在投资中怎么用</h2>
+<p>对持有周期以季度、年度计的成长股投资者，缠论更适合回答“结构是否完好”和“错了在哪里认输”，用来抄底的效果最不稳定。周线判断背景，日线确定位置。</p>
+<div class="scroll"><table><thead><tr><th>环节</th><th>读法</th><th>Fourier 中的对应</th></tr></thead><tbody>
+<tr><td>背景</td><td>周线最近两个同向中枢逐级抬高（上行趋势），收盘在最近中枢上方，属于持有和加仓的环境；周线下行趋势中，不以日线买点作为建仓理由。</td><td>“缠论 · 周”的形态与中枢位置。</td></tr>
+<tr><td>建仓</td><td>优先考虑日线二类、三类买点。二类点的止损放在一类点低点下方，三类点的止损放在中枢上沿 ZG 下方；止损距离决定仓位。一类点只适合小仓位试探，或等它被二类点确认。</td><td>结构标记；中枢上下沿进入价位梯。</td></tr>
+<tr><td>加仓</td><td>上行趋势中，新中枢高于前一个中枢，离开新中枢后的回抽不回中枢（三类买点），是趋势延续的加仓位置。</td><td>已确认的日线买点算一种加仓触发。</td></tr>
+<tr><td>风控</td><td>日线出现三类卖点、收盘位于最近中枢下方，说明这段上涨的平衡区被向下突破；周线出现卖点或形态转为下行趋势，属于趋势层面的变化。</td><td>日线或周线近期出现卖点，记一条风控警示。</td></tr>
+<tr><td>与其他方法配合</td><td>周线上行趋势与阶段分析的第 2 阶段通常同时出现；中枢上下沿与价值区、AVWAP 汇合时，参照价值更高；日线买点出现在价位梯的支撑汇合区附近，比出现在两组价位之间的空白处更可靠。</td><td>关键价位梯合并同侧相距 1% 以内的价位。</td></tr>
 </tbody></table></div>
 </section>
 
@@ -49,7 +121,7 @@
 <div class="two">
 <div>
 <p>Fourier 把缠论拆成“缠论 · 日线”和“缠论 · 周线”两个方法，各自独立运行，互不嵌套。日线只取最近 <span class="pv" data-k="daily_window"></span> 根，周线使用 1980 年以后的全部历史（chan.py 不接受更早的K线）。</p>
-<p>周线上的一笔，往往对应日线上的一个线段甚至更多。周线给出大的结构位置，日线给出具体的买卖点。两者方向一致时，信号更有分量；方向相反时，以周线为背景、日线为节奏。</p>
+<p>周线上的一笔，往往对应日线上的一个线段甚至更多。周线给出大的结构位置，日线给出具体的买卖点。两者方向一致时，信号更有分量；方向相反时，以周线为背景、日线为节奏。缠论原文的“区间套”是在大级别的背驰段内，到小级别寻找背驰点，逐级缩小转折所在的区间；日线、周线配合使用，是这一思路的简化。</p>
 </div>
 <div>
 <p>“近期标记”的范围：日线最近 <span class="pv" data-k="recent_daily"></span> 根、周线最近 <span class="pv" data-k="recent_weekly"></span> 根K线内出现的结构标记。场景要点只看近期标记，更早的买卖点不再参与判断。</p>
@@ -62,13 +134,13 @@
 <h2>在 Fourier 里怎么读</h2>
 <div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
 <tr><td>结论</td><td>收盘相对最近中枢的位置：中枢上方、内部、下方或尚无中枢。一句话写明“形态 · 当前笔方向（是否确认）· 最近标记”，形态为上行趋势、下行趋势或盘整。</td></tr>
-<tr><td>形态的判定</td><td>简化口径：比较最近两个同方向中枢，后一个整体高于前一个为上行趋势，整体低于前一个为下行趋势，其余为盘整。</td></tr>
+<tr><td>形态的判定</td><td>简化口径：比较最近两个同方向中枢，后一个的下沿高于前一个的上沿为上行趋势，后一个的上沿低于前一个的下沿为下行趋势，其余为盘整。</td></tr>
 <tr><td>指标与规则核对</td><td>笔、线段、中枢的数量；“收盘处于中枢上方”，并注明最近中枢区间和是否确认。</td></tr>
-<tr><td>图层</td><td>细折线为笔，粗折线为线段，虚线为未确认；中枢矩形；结构标记；副图为 MACD 柱、DIF、DEA。</td></tr>
+<tr><td>图层</td><td>细折线为笔，粗折线为线段，虚线为未确认；中枢矩形；结构标记；副图为 MACD 柱、DIF、DEA。判断背驰时看副图。</td></tr>
 <tr><td>事件</td><td>回放时比较相邻两次计算，列出新出现和已消失的结构标记。</td></tr>
 <tr><td>关键价位梯</td><td>日线、周线最近中枢的上沿和下沿。</td></tr>
 <tr><td>首页</td><td>“缠论 · 日”“缠论 · 周”两列，显示中枢位置和最近标记，在“更多列”里打开。</td></tr>
-<tr><td>场景要点</td><td>建仓：缠论日线近期无卖点。加仓：已确认的日线买点算一种触发。风控：日线或周线近期出现卖点。</td></tr>
+<tr><td>场景要点</td><td>建仓：缠论日线近期无卖点。加仓：已确认的日线买点算一种触发，包括一类买点。风控：日线或周线近期出现卖点。</td></tr>
 </tbody></table></div>
 </section>
 
@@ -80,9 +152,11 @@
 <section>
 <h2>局限</h2>
 <ol class="pts">
-<li>缠论的结论在当下最不确定。一买、一卖出现在走势末端，下一根K线就可能让它消失。用它定止损位，比用它定建仓位更稳妥。</li>
-<li>背驰用 MACD 面积衡量，面积受计算窗口影响。日线只取最近 <span class="pv" data-k="daily_window"></span> 根，窗口起点不同，最早几个中枢和标记可能不同。</li>
-<li>不同的缠论软件在笔、线段的细节上有分歧。Fourier 固定使用 chan.py 的上游默认语义，与其他软件对照时，个别结构点对不上属于正常现象。</li>
+<li>缠论的结论在走势末端最不确定。一类买卖点出现在走势末端，下一根K线就可能使其消失。用它定止损位，比用它定建仓位更稳妥。</li>
+<li>背驰按笔比较：比较的是离开中枢的一笔和进入中枢的一笔，不是两个线段。力度口径和比例上限不同，一类点及其后的二类、三类点的数量会有明显差异，切换设置后应重新对照历史标记。</li>
+<li>周线的笔跨度长，按笔内面积比较时，离开中枢的一笔常常不弱于进入中枢的一笔，周线一类点及其后的买卖点明显减少。在 Fourier 的六个测试样本上，默认口径把周线一类买卖点从 4 个降为 0，柱峰值口径保留 3 个。依赖周线卖点做风控时，可以改用柱峰值口径。</li>
+<li>日线只取最近 <span class="pv" data-k="daily_window"></span> 根，窗口起点不同，最早几个中枢和标记可能不同。</li>
+<li>不同的缠论软件在笔、线段的细节上有分歧。Fourier 固定使用 chan.py 的上游默认语义，与其他软件对照时，个别结构点不一致属于正常现象。</li>
 <li>成交稀薄、频繁跳空的品种，包含关系和分型会被跳空打乱，结构的参考价值下降。</li>
 </ol>
 </section>
@@ -113,6 +187,7 @@ function gen(cp, cl, seed) {
   }
   return {bars, piv};
 }
+const macdH = cl => { const ema = n => { const k = 2 / (n + 1); let e = cl[0]; return cl.map(x => e = x * k + e * (1 - k)); }; const a = ema(12), b = ema(26), dif = a.map((x, i) => x - b[i]); let de = dif[0]; const dea = dif.map(x => de = x * 0.2 + de * 0.8); return dif.map((x, i) => 2 * (x - dea[i])); };
 const {bars: B, piv: PV} = gen(CP, CL, 4242), N = B.length;
 $('nbar').textContent = N;
 /** 包含处理：相邻两根有包含关系就合并；方向取合并前的走势方向。 */
@@ -137,21 +212,22 @@ for (let k = 1; k < M.length - 1; k++) {
 const mk = i => M.findIndex(q => i >= q.i0 && i <= q.i1);
 const spans = PV.slice(1).map((v, j) => mk(v) - mk(PV[j]));
 const ZS = [[1, 2, 3], [5, 6, 7], [10, 11, 12]].map(ix => { const rg = ix.map(b => [Math.min(CP[b], CP[b + 1]), Math.max(CP[b], CP[b + 1])]); return {b0: ix[0], b1: ix[2], zd: Math.max(...rg.map(x => x[0])), zg: Math.min(...rg.map(x => x[1])), up: CP[ix[0] + 1] > CP[ix[0]]}; });
-const cl = B.map(b => b.c), ema = n => { const k = 2 / (n + 1); let e = cl[0]; return cl.map(x => e = x * k + e * (1 - k)); };
-const e12 = ema(12), e26 = ema(26), dif = e12.map((x, i) => x - e26[i]); let de = dif[0]; const dea = dif.map(x => de = x * 0.2 + de * 0.8), hist = dif.map((x, i) => 2 * (x - dea[i]));
+const hist = macdH(B.map(b => b.c));
 const area = b => { let s = 0; for (let i = PV[b] + 1; i <= PV[b + 1]; i++) if (hist[i] < 0) s -= hist[i]; return s; };
-const a1 = area(4), a2 = area(8);
+const peak = b => { let s = 0; for (let i = PV[b] + 1; i <= PV[b + 1]; i++) if (hist[i] < 0) s = Math.max(s, -hist[i]); return s; };
+const a1 = area(4), a2 = area(8), k1 = peak(4), k2 = peak(8);
 const merged = B.length - M.length, multi = M.filter(q => q.n > 1).length;
 const tops = FR.filter(f => f.top).length, bots = FR.length - tops;
+const like = t => `<div class="like"><span class="mute">类比：</span>${t}</div>`;
 const STEPS = [
-  ['K线', '原始K线', `<p>这是 ${N} 根日K：先下跌，止跌后回升。直接看K线，说不清它走了几段、哪里是转折。</p><p>缠论的第一件事是给走势分层：K线 → 笔 → 线段 → 中枢。每一层都有明确的规则，同一组K线交给同一个引擎，结果相同。</p>`],
-  ['包含处理', '第 1 步：包含处理', `<p>相邻两根K线，如果一根的最高价和最低价都落在另一根之内，称为包含。包含关系不改变方向，只是噪音，要合并成一根：</p><ul class="pts small"><li>上涨途中：取两根中较高的高点和较高的低点。</li><li>下跌途中：取两根中较低的高点和较低的低点。</li></ul><p>图中方框是合并后的K线。这段走势有 ${merged} 根K线被合并进前一根，形成 ${multi} 个合并块，剩下 ${M.length} 根。之后的分型、笔都在合并后的K线上计算。</p>`],
-  ['分型', '第 2 步：分型', `<p>合并后的连续三根K线中，中间一根的高点最高、低点也最高，叫顶分型；高点最低、低点也最低，叫底分型。分型就是局部的高点和低点。</p><p>这里找到 ${tops} 个顶分型、${bots} 个底分型，图中分别用向下和向上的三角标出。数量明显多于真正的转折点，下一步要筛选。</p>`],
-  ['笔', '第 3 步：笔', `<p>相邻的一个顶分型和一个底分型，中间隔开足够多的K线，才能连成一笔。Fourier 使用严格笔：两个分型中心之间至少相隔 4 根合并后的K线，含首尾共 5 根。</p><p>距离不够、或者被更高的顶、更低的底取代的分型被舍去。这段走势最后连成 ${CL.length} 笔，最短的一笔跨 ${Math.min(...spans)} 根合并后K线。一笔就是一段最小的完整上涨或下跌。</p>`],
-  ['线段', '第 4 步：线段', `<p>至少三笔、并且前三笔有重叠，可以构成一个线段。线段延续到被反方向的走势破坏为止，判断用的是“特征序列”，细节较多，交给引擎计算即可。</p><p>这里是一个下跌线段（前 9 笔）和一个上涨线段（后 7 笔）。图上粗线是线段，细线是笔。线段是比笔大一级的走势。</p>`],
-  ['中枢', '第 5 步：中枢', `<p>连续三笔的价格区间有重叠，重叠部分就是中枢：上沿 ZG 取三笔高点中的最低值，下沿 ZD 取三笔低点中的最高值。中枢是多空力量暂时平衡的区域。</p><p>中枢 A [${ZS[0].zd}, ${ZS[0].zg}]、中枢 B [${ZS[1].zd}, ${ZS[1].zg}] 都由向上的笔开始，B 整体低于 A，两个同向中枢构成下跌趋势。中枢 C [${ZS[2].zd}, ${ZS[2].zg}] 由向下的笔开始，与 B 方向不同，按 Fourier 的简化判定，此时形态为盘整。</p>`],
-  ['背驰', '第 6 步：背驰', `<p>趋势里，比较离开最后一个中枢的那段走势和前一段同向走势的力度。这里比较离开中枢 A 的下跌（第 5 笔）和离开中枢 B 的下跌（第 9 笔），用 MACD 绿柱面积衡量。</p><p>前一段面积 <b>${f2(a1)}</b>，后一段只有 <b>${f2(a2)}</b>，约为前者的 ${Math.round(a2 / a1 * 100)}%。价格创了新低，下跌的力度却明显衰减，这就是趋势背驰。</p>`],
-  ['买卖点', '第 7 步：买卖点', `<p><b>1买</b>：下跌趋势背驰后的最低点 ${CP[9]}。位置最好，在当下无法确认。</p><p><b>2买</b>：1买之后第一次回调，低点 ${CP[11]} 没有跌破 ${CP[9]}。止损可以放在 1买 下方。</p><p><b>3a买</b>：价格向上离开 1买 之后形成的中枢 C，回抽低点 ${CP[15]} 高于上沿 ${ZS[2].zg}，没有回到中枢内。确认度最高，位置也最高。</p><p>卖点与买点对称。此刻收盘在中枢 C 上方，最近标记是已确认的买点，资产页会把结论标为正面色。</p>`],
+  ['K线', '原始K线', `<p>这是 ${N} 根日K：先下跌，止跌后回升。直接看K线，说不清它走了几段、哪里是转折。</p><p>缠论先给走势分层：K线 → 笔 → 线段 → 中枢。每一层都有明确的规则，同一组K线交给同一个引擎，结果相同。这是它与手工画趋势线最大的不同。</p>${like('一段没有标点的文字。K线是字，笔是词，线段是句子，中枢是段落里反复出现的主题。')}`],
+  ['包含处理', '第 1 步：包含处理', `<p>相邻两根K线，如果一根的最高价和最低价都落在另一根之内，称为包含。被包含的那根既没有创新高，也没有创新低，不提供新的方向信息，因此合并成一根：</p><ul class="pts small"><li>上涨途中：取两根中较高的高点和较高的低点。</li><li>下跌途中：取两根中较低的高点和较低的低点。</li></ul><p>图中方框是合并后的K线。这段走势有 ${merged} 根K线被合并进前一根，形成 ${multi} 个合并块，剩下 ${M.length} 根。之后的分型、笔都在合并后的K线上计算。</p>${like('删去重复的字，只保留带来新信息的部分。')}`],
+  ['分型', '第 2 步：分型', `<p>合并后的连续三根K线中，中间一根的高点最高、低点也最高，叫顶分型；高点最低、低点也最低，叫底分型。分型是局部的高点和低点，是一段走势暂时到头的最小证据。</p><p>这里找到 ${tops} 个顶分型、${bots} 个底分型，图中分别用向下和向上的三角标出。数量明显多于真正的转折点，下一步要筛选。</p>${like('句子里可能断开的位置，还要看前后能否组成完整的词。')}`],
+  ['笔', '第 3 步：笔', `<p>相邻的一个顶分型和一个底分型，中间隔开足够多的K线，才能连成一笔。Fourier 使用严格笔：两个分型中心之间至少相隔 4 根合并后的K线，含首尾共 5 根。</p><p>距离不够、或者被更高的顶、更低的底取代的分型被舍去。这段走势最后连成 ${CL.length} 笔，最短的一笔跨 ${Math.min(...spans)} 根合并后K线。一笔是一段最小的完整上涨或下跌，后面比较力度、识别买卖点，都以笔为单位。</p>${like('词，最小的有意义单元。')}`],
+  ['线段', '第 4 步：线段', `<p>至少三笔、并且前三笔有重叠，可以构成一个线段。线段延续到被反方向的走势破坏为止，判断依据是“特征序列”，细节较多，由引擎计算。</p><p>这里是一个下跌线段（前 9 笔）和一个上涨线段（后 7 笔）。图上粗线是线段，细线是笔。线段是比笔大一级的走势，一类买卖点就出现在线段的末端。</p>${like('句子，由几个词组成，表达一个完整的方向。')}`],
+  ['中枢', '第 5 步：中枢', `<p>连续三笔的价格区间有重叠，重叠部分就是中枢：上沿 ZG 取三笔高点中的最低值，下沿 ZD 取三笔低点中的最高值。中枢是多空力量暂时平衡的区域，它的上下沿进入关键价位梯。</p><p>中枢 A [${ZS[0].zd}, ${ZS[0].zg}]、中枢 B [${ZS[1].zd}, ${ZS[1].zg}] 都由向上的笔开始，B 整体低于 A，两个同向中枢构成下行趋势。中枢 C [${ZS[2].zd}, ${ZS[2].zg}] 由向下的笔开始，与 B 方向不同，按 Fourier 的简化判定，此时形态为盘整。</p>${like('拉锯战的阵地。多空在这个区间里交手三次，谁都没能把价格推出对方的防线。')}`],
+  ['背驰', '第 6 步：背驰', `<p>趋势里，比较离开最后一个中枢的那段走势和前一段同向走势的力度。这里比较离开中枢 A 的下跌（第 5 笔）和离开中枢 B 的下跌（第 9 笔）。</p><p>按绿柱面积，前一段 <b>${f2(a1)}</b>，后一段 <b>${f2(a2)}</b>，约为前者的 ${Math.round(a2 / a1 * 100)}%；按绿柱峰值，前一段 <b>${f2(k1)}</b>，后一段 <b>${f2(k2)}</b>。价格创了新低，下跌的力度却衰减了，这就是趋势背驰。</p><p class="small mute">Fourier 默认按笔内同向柱面积比较，离开笔的力度不超过进入笔才记一类点，见下文“背驰”一节。</p>${like('爬楼梯：楼层越高，呼吸越急，后劲越弱。')}`],
+  ['买卖点', '第 7 步：买卖点', `<p><b>1买</b>：下跌趋势背驰后的最低点 ${CP[9]}。位置最好，在当下无法确认。</p><p><b>2买</b>：1买之后第一次回调，低点 ${CP[11]} 没有跌破 ${CP[9]}。止损可以放在 1买 下方。</p><p><b>3a买</b>：价格向上离开 1买 之后形成的中枢 C，回抽低点 ${CP[15]} 高于上沿 ${ZS[2].zg}，没有回到中枢内。确认度最高，位置也最高。</p><p>卖点与买点对称。此刻收盘在中枢 C 上方，最近标记是已确认的买点，资产页会把结论标为正面色。</p>${like('1买是最后一次下跌的力竭点；2买是止跌后的第一次试探，没有再创新低；3买是离开阵地后回头试探，没有再退回阵地。')}`],
 ];
 let st = 1;
 $('steps').innerHTML = STEPS.map((q, i) => `<button type="button" data-s="${i}">${i}. ${q[0]}</button>`).join('');
@@ -180,6 +256,120 @@ const main = canvas('main', (W, H) => {
 });
 show();
 
+// ---------- 中枢之后的四种走法 ----------
+const PRE = [88, 104, 96, 102, 97], PREN = [8, 6, 6, 6];
+const ZSC = {
+  ext: {name: '中枢延伸', piv: [101.5, 97.5, 101, 98, 101.8, 97.8], n: [6, 6, 6, 6, 6, 6], seed: 11,
+    use: '价格在中枢内反复，方向尚未选择。持有者不必操作；未持有者等价格离开中枢并得到确认，再决定方向。中枢延伸越久，离开时的走势级别往往越大。'},
+  b3: {name: '三类买点', piv: [108, 103.5, 112, 106, 111, 107, 113], n: [7, 5, 7, 5, 5, 5, 6], seed: 21,
+    use: '回抽不回中枢，说明上方价格被接受，是趋势延续的加仓位置，止损放在中枢上沿 ZG 下方。之后若在更高处形成新中枢，且新中枢整体高于旧中枢，形态转为上行趋势。'},
+  fail: {name: '离开失败', piv: [107, 99, 101.5, 97.5, 100.5], n: [7, 6, 6, 6, 6], seed: 31,
+    use: '向上离开后又跌回中枢，三类买点不成立，追高的仓位处于不利位置；中枢继续延伸，方向重新待定。后续若向下离开中枢且反抽不回，形成三类卖点，结构转弱。'},
+  s3: {name: '三类卖点', piv: [101, 91, 95.5, 88, 92, 86], n: [5, 7, 5, 6, 5, 6], seed: 41,
+    use: '向下离开后反抽不回中枢，说明下方价格被接受，这是风控信号：已持有的仓位减仓或离场，中枢下沿 ZD 由支撑转为压力。'},
+};
+let zsK = 'b3', zsTimer = null;
+for (const q of Object.values(ZSC)) { q.cp = PRE.concat(q.piv); q.cl = PREN.concat(q.n); const g = gen(q.cp, q.cl, q.seed); q.bars = g.bars; q.pv = g.piv; }
+/** 教科书口径：三笔重叠成中枢；离开的一笔之后，回抽不回中枢为三类点，回到中枢则中枢扩展。 */
+function analyze(cp, upto) {
+  const S = []; for (let i = 0; i < upto; i++) S.push({i, a: cp[i], b: cp[i + 1], hi: Math.max(cp[i], cp[i + 1]), lo: Math.min(cp[i], cp[i + 1]), up: cp[i + 1] > cp[i]});
+  const zs = [], ev = []; let i = 1;
+  while (i + 2 <= S.length - 1) {
+    const t = S.slice(i, i + 3), zg = Math.min(...t.map(s => s.hi)), zd = Math.max(...t.map(s => s.lo));
+    if (zg <= zd) { i++; continue; }
+    const z = {zd, zg, s0: i, s1: i + 2, lo0: zd, hi0: zg}; zs.push(z); ev.push({s: i + 2, t: `第 ${i + 1}–${i + 3} 笔重叠，形成中枢 [${f2(zd)}, ${f2(zg)}]。`});
+    let j = i + 3, done = false;
+    while (j < S.length) {
+      const s = S[j];
+      if (s.up && s.b > z.zg || !s.up && s.b < z.zd) {
+        const r = S[j + 1];
+        if (!r) { ev.push({s: j, t: `第 ${j + 1} 笔${s.up ? '向上' : '向下'}离开中枢，等待回抽的一笔。`, leave: s.up ? 'up' : 'down'}); j++; break; }
+        const ok = s.up ? r.lo > z.zg : r.hi < z.zd;
+        if (ok) { ev.push({s: j + 1, t: `第 ${j + 1} 笔${s.up ? '向上' : '向下'}离开中枢，第 ${j + 2} 笔回抽到 ${f2(r.b)}，${s.up ? '高于上沿' : '低于下沿'}，形成三类${s.up ? '买' : '卖'}点。`, pt: {i: j + 2, buy: s.up}}); z.s1 = j - 1; i = j + 2; done = true; break; }
+        ev.push({s: j + 1, t: `第 ${j + 1} 笔离开中枢后，第 ${j + 2} 笔回抽到 ${f2(r.b)}，回到中枢之内，三类${s.up ? '买' : '卖'}点不成立，中枢延伸。`, fail: true});
+        z.s1 = j + 1; j += 2; continue;
+      }
+      z.s1 = j; if (j > z.s0 + 2) ev.push({s: j, t: `第 ${j + 1} 笔仍落在中枢内，中枢延伸。`}); j++;
+    }
+    if (!done) break;
+  }
+  if (zs.length > 1) { const a = zs[zs.length - 2], b = zs[zs.length - 1]; if (b.zd > a.zg) ev.push({s: b.s0 + 2, t: '新中枢整体高于前一个中枢，两个中枢构成上行趋势。'}); if (b.zg < a.zd) ev.push({s: b.s0 + 2, t: '新中枢整体低于前一个中枢，两个中枢构成下行趋势。'}); }
+  return {S, zs, ev};
+}
+const zsR = $('zsR');
+$('zsSeg').innerHTML = Object.entries(ZSC).map(([k, q]) => `<button type="button" data-k="${k}">${q.name}</button>`).join('');
+const zsSet = () => { const q = ZSC[zsK]; zsR.min = 4; zsR.max = q.cp.length - 1; if (+zsR.value > +zsR.max || +zsR.value < 4) zsR.value = zsR.max; };
+zsSet();
+$('zsSeg').onclick = e => { const b = e.target.closest('button'); if (b) { zsK = b.dataset.k; zsStop(); zsR.max = ZSC[zsK].cp.length - 1; zsR.value = zsR.max; zsSet(); zsDraw(); } };
+const zsv = canvas('zsv', (W, H) => {
+  const q = ZSC[zsK], u = +zsR.value, A = analyze(q.cp, u), end = q.pv[u], NB = q.bars.length, ml = 4, mr = 44, mt = 12, mb = 18, x = sc(-1, NB, ml, W - mr), y = sc(84, 115, H - mb, mt), cw = Math.max(1.5, (W - ml - mr) / NB * 0.6);
+  let o = yax(y, 84, 115, W - mr, 5);
+  A.zs.forEach((z, k) => { const x0 = x(q.pv[z.s0]), x1 = x(q.pv[Math.min(z.s1 + 1, u)]); o += `<rect x="${x0}" y="${y(z.zg)}" width="${Math.max(4, x1 - x0)}" height="${y(z.zd) - y(z.zg)}" fill="var(--cau)" opacity=".16" stroke="var(--cau)" stroke-width="1.4"/><text x="${x0 + 4}" y="${y(z.zg) - 6}" class="b" style="fill:var(--cau)">中枢 ${k + 1} [${f2(z.zd)}, ${f2(z.zg)}]</text>`; });
+  if (A.zs[0]) o += `<line x1="${x(q.pv[A.zs[0].s0])}" x2="${W - mr}" y1="${y(A.zs[0].zg)}" y2="${y(A.zs[0].zg)}" stroke="var(--cau)" stroke-dasharray="4 3" opacity=".6"/><line x1="${x(q.pv[A.zs[0].s0])}" x2="${W - mr}" y1="${y(A.zs[0].zd)}" y2="${y(A.zs[0].zd)}" stroke="var(--cau)" stroke-dasharray="4 3" opacity=".6"/>`;
+  o += `<g opacity=".35">${candles(q.bars, 0, end, x, y, cw)}</g>`;
+  let d = ''; for (let i = 0; i <= u; i++) d += (i ? 'L' : 'M') + x(q.pv[i]) + ' ' + y(q.cp[i]);
+  o += `<path d="${d}" fill="none" stroke="var(--page)" stroke-width="2"/>`;
+  for (let i = 1; i <= u; i++) o += `<text x="${(x(q.pv[i - 1]) + x(q.pv[i])) / 2}" y="${(y(q.cp[i - 1]) + y(q.cp[i])) / 2 - 6}" text-anchor="middle" style="font-size:11px">${i}</text>`;
+  A.ev.filter(e => e.pt).forEach(e => { const i = e.pt.i, col = e.pt.buy ? 'var(--pos)' : 'var(--neg)'; o += `<circle cx="${x(q.pv[i])}" cy="${y(q.cp[i])}" r="5.5" fill="${col}"/><text x="${x(q.pv[i])}" y="${y(q.cp[i]) + (e.pt.buy ? 22 : -12)}" text-anchor="middle" class="b" style="fill:${col}">3${e.pt.buy ? '买' : '卖'}</text>`; });
+  A.ev.filter(e => e.fail).forEach(e => { const i = e.s + 1; o += `<circle cx="${x(q.pv[i])}" cy="${y(q.cp[i])}" r="5.5" fill="var(--card)" stroke="var(--cau)" stroke-width="2"/><text x="${x(q.pv[i])}" y="${y(q.cp[i]) + 22}" text-anchor="middle" class="b" style="fill:var(--cau)">回到中枢</text>`; });
+  o += `<text x="${x(q.pv[1]) + 4}" y="${H - 4}">进入中枢</text>`;
+  return o;
+});
+function zsRead() {
+  const q = ZSC[zsK], u = +zsR.value, A = analyze(q.cp, u), c = q.cp[u], z = A.zs[A.zs.length - 1], z0 = A.zs[0];
+  $('zsN').textContent = `${u} 笔`;
+  const pos = !z ? '尚无中枢' : c > z.zg ? '中枢上方' : c < z.zd ? '中枢下方' : '中枢内部';
+  const pts = A.ev.filter(e => e.pt), lastPt = pts[pts.length - 1], fails = A.ev.filter(e => e.fail).length;
+  let lab = '中枢延伸，平衡继续', col = 'var(--neu)';
+  if (lastPt) { lab = lastPt.pt.buy ? '三类买点：上方被接受' : '三类卖点：下方被接受'; col = lastPt.pt.buy ? 'var(--pos)' : 'var(--neg)'; }
+  else if (fails) { lab = '离开失败，中枢延伸'; col = 'var(--cau)'; }
+  else if (A.ev.some(e => e.leave)) { lab = '已离开中枢，等待回抽'; col = 'var(--neu)'; }
+  const trend = A.ev.find(e => /趋势/.test(e.t));
+  $('zsRd').innerHTML = `<div><div class="small mute">剧本：${q.name} · 第 ${u} 笔结束于 ${f2(c)}</div><div class="big" style="color:${col}">${lab}</div><div class="small mute">收盘位于最近${pos === '尚无中枢' ? '' : '的'}${pos}${trend ? '；' + (trend.t.includes('上行') ? '上行趋势' : '下行趋势') : ''}</div></div>
+  <div class="kv"><span>首个中枢</span><span>${z0 ? f2(z0.zd) + '–' + f2(z0.zg) : '—'}</span><span>中枢个数</span><span>${A.zs.length}</span><span>回到中枢的次数</span><span>${fails}</span></div>
+  <ol class="pts small" style="margin:0">${A.ev.map(e => `<li>${e.t}</li>`).join('')}</ol>
+  <div class="act">${q.use}</div>`;
+}
+function zsDraw() { $('zsSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === zsK)); zsv(); zsRead(); }
+function zsStop() { if (zsTimer) { clearInterval(zsTimer); zsTimer = null; } $('zsPlay').textContent = '▶ 逐笔播放'; $('zsPlay').classList.remove('on'); }
+$('zsPlay').onclick = () => { if (zsTimer) return zsStop(); if (+zsR.value >= +zsR.max) zsR.value = 4; $('zsPlay').textContent = '❚❚ 暂停'; $('zsPlay').classList.add('on'); zsTimer = setInterval(() => { zsR.value = +zsR.value + 1; zsDraw(); if (+zsR.value >= +zsR.max) zsStop(); }, 900); };
+zsR.oninput = () => { zsStop(); zsDraw(); };
+zsSet(); zsDraw();
+
+// ---------- 背驰实验 ----------
+function dvRun() {
+  const n2 = +$('dvN').value, dd = +$('dvD').value, L2 = 84 - dd;
+  const g = gen([100, 101.5, 99.5, 101, 100, 84, 90, L2], [8, 8, 8, 6, 14, 6, n2], 77), h = macdH(g.bars.map(b => b.c));
+  // 与引擎相同的三种口径：笔内同向柱面积、柱峰值、半段柱面积（进入笔从起点向后、离开笔从终点向前累加连续同号柱）。
+  const leg = (a, b, reverse) => { let ar = 0, pk = 0, hf = 0; for (let i = g.piv[a]; i <= g.piv[b]; i++) if (h[i] < 0) { ar -= h[i]; pk = Math.max(pk, -h[i]); }
+    const s0 = reverse ? g.piv[b] : g.piv[a], sg = h[s0]; for (let i = s0; reverse ? i >= g.piv[a] : i <= g.piv[b]; i += reverse ? -1 : 1) { if (h[i] * sg <= 0) break; hf += Math.abs(h[i]); } return {ar, pk, hf}; };
+  return {g, h, L2, n2, l1: leg(4, 5, false), l2: leg(6, 7, true)};
+}
+let DV = dvRun();
+const dv = canvas('dv', (W, H) => {
+  const {g, h} = DV, NB = g.bars.length, ml = 4, mr = 44, mt = 10, mh = (H - 20) * 0.3, pB = H - mh - 26, x = sc(-1, NB, ml, W - mr), y = sc(56, 104, pB, mt), cw = Math.max(1.5, (W - ml - mr) / NB * 0.6);
+  let o = yax(y, 56, 104, W - mr, 4) + candles(g.bars, 0, NB - 1, x, y, cw);
+  o += `<line x1="${x(g.piv[5])}" x2="${W - mr}" y1="${y(84)}" y2="${y(84)}" stroke="var(--mute)" stroke-dasharray="4 3"/><text x="${x(g.piv[5]) + 4}" y="${y(84) + 14}">前低 84</text>`;
+  [[4, 5, '第一段'], [6, 7, '第二段']].forEach(([a, b, t]) => o += `<line x1="${x(g.piv[a])}" y1="${y(g.bars[g.piv[a]].h)}" x2="${x(g.piv[b])}" y2="${y(g.bars[g.piv[b]].l)}" stroke="var(--neg)" stroke-width="3" opacity=".55"/><text x="${(x(g.piv[a]) + x(g.piv[b])) / 2 + 8}" y="${(y(g.bars[g.piv[a]].h) + y(g.bars[g.piv[b]].l)) / 2}" class="b">${t}</text>`);
+  const hm = Math.max(...h.map(Math.abs)), mT = pB + 16, mid = mT + mh / 2, yh = v => mid - v / hm * mh / 2;
+  o += `<line x1="0" x2="${W - mr}" y1="${mid}" y2="${mid}" stroke="var(--rule)"/><text x="${W - mr + 4}" y="${mid + 4}">MACD</text>`;
+  h.forEach((v, i) => { const inL = (i > g.piv[4] && i <= g.piv[5]) || (i > g.piv[6] && i <= g.piv[7]); o += `<rect x="${x(i) - cw / 2}" y="${Math.min(mid, yh(v))}" width="${cw}" height="${Math.abs(yh(v) - mid)}" fill="${v >= 0 ? 'var(--up)' : 'var(--dn)'}" opacity="${inL && v < 0 ? 1 : .25}"/>`; });
+  return o;
+});
+function dvRead() {
+  const {l1, l2, L2, n2} = DV, ra = l2.ar / l1.ar, rp = l2.pk / l1.pk, da = ra < 1, dp = rp < 1;
+  $('dvNO').textContent = n2 + ' 天'; $('dvDO').textContent = (84 - L2) + ' 点';
+  const lab = da && dp ? '两种口径都显示背驰' : !da && !dp ? '没有背驰' : da ? '只有面积口径背驰' : '只有峰值口径背驰', col = da && dp ? 'var(--pos)' : !da && !dp ? 'var(--neg)' : 'var(--cau)';
+  const why = da && dp ? '第二段跌得更深，但无论累计动能还是最猛的一刻都弱于第一段，卖方力量在衰减。' : !da && !dp ? '第二段下跌又快又深，动能不弱于第一段，下跌仍在加速，此时的新低不构成背驰。' : da ? '第二段最猛的一刻不弱，但持续时间短，累计动能小于第一段。两种口径给出不同结论，经典定义看面积，chan.py 默认看峰值。' : '第二段下跌持续时间长，单日跌速放缓（峰值变小），累计动能并不小。两种口径给出不同结论，经典定义看面积，chan.py 默认看峰值。';
+  const rh = l2.hf / l1.hf, algo = P.chan.macd_algo, rate = +P.chan.divergence_rate, use = {full_area: ['笔内同向柱面积', ra], peak: ['柱峰值', rp], area: ['半段柱面积', rh]}[algo] || ['柱峰值', rp], mark = rate > 100 || use[1] <= rate;
+  $('dvRd').innerHTML = `<div><div class="small mute">第二段 ${n2} 天，新低 ${f2(L2)}</div><div class="big" style="color:${col}">${lab}</div></div>
+  <div class="kv"><span>笔内绿柱面积 第一段 / 第二段</span><span>${f2(l1.ar)} / ${f2(l2.ar)}（${Math.round(ra * 100)}%）</span><span>绿柱峰值 第一段 / 第二段</span><span>${f2(l1.pk)} / ${f2(l2.pk)}（${Math.round(rp * 100)}%）</span><span>半段柱面积 第一段 / 第二段</span><span>${f2(l1.hf)} / ${f2(l2.hf)}（${Math.round(rh * 100)}%）</span></div>
+  <div class="act">${why}</div><div class="small"><span class="mute">按当前设置（${use[0]}，比例上限 ${rate}）：</span>若这是离开最后一个中枢的一笔，Fourier ${mark ? '会' : '不会'}记一类买点。</div>`;
+}
+const dvAll = () => { DV = dvRun(); dv(); dvRead(); };
+$('dvN').oninput = dvAll; $('dvD').oninput = dvAll;
+dvRead();
+
 // ---------- 未确认的笔 ----------
 const LP = [96, 110, 101, 104, 98, 107], LL = [8, 5, 2, 3, 6];
 const {bars: LB, piv: LV} = gen(LP, LL, 99), LN = LB.length;
@@ -204,11 +394,11 @@ function liveRead() {
   const moved = low !== first && nn >= LV[4];
   $('liveRd').innerHTML = `<div><div class="small mute">当前笔</div><div class="big" style="color:${confirmed ? 'var(--pos)' : 'var(--cau)'}">向下${confirmed ? '（已确认）' : '（未确认）'}</div></div>
   <div class="kv"><span>笔的起点</span><span>${f2(LP[1])}</span><span>${confirmed ? '笔的终点' : '暂定终点'}</span><span>${f2(LB[low].l)}</span></div>
-  <div class="act">${confirmed ? '反弹已越过前一个反弹高点，并且与低点隔开足够的K线，这一笔确认结束，终点不再移动。' : moved ? '价格跌破了先前的暂定低点，终点随之下移。之前挂在旧终点上的买点标记会被标为“已消失”。' : '价格出现了一个低点，但反弹还没有形成足够远的顶分型。这个低点只是暂定终点，继续推进看看。'}</div>`;
+  <div class="act">${confirmed ? '反弹已越过前一个反弹高点，并且与低点隔开足够的K线，这一笔确认结束，终点不再移动。' : moved ? '价格跌破了先前的暂定低点，终点随之下移。此前依附在旧终点上的买点标记会被标为“已消失”。' : '价格出现了一个低点，但反弹还没有形成足够远的顶分型。这个低点只是暂定终点，可继续推进观察。'}</div>`;
 }
 liveR.oninput = () => { live(); liveRead(); };
 liveRead();
-$('ptab').innerHTML = FX.params('chan', [['bi_strict', '严格笔：两分型中心至少相隔 4 根合并后K线'], ['bs_type', '识别的买卖点类别'], ['daily_window', '日线参与计算的最近K线数'], ['recent_daily', '日线“近期标记”的K线数'], ['recent_weekly', '周线“近期标记”的K线数']]);
+$('ptab').innerHTML = FX.params('chan', [['bi_strict', '严格笔：两分型中心至少相隔 4 根合并后K线'], ['bs_type', '识别的买卖点类别'], ['divergence_rate', '背驰比例上限：离开中枢一笔的力度 ≤ 此值 × 进入中枢一笔的力度才记一类点；大于 100 不过滤'], ['macd_algo', '背驰力度口径：full_area 笔内同向柱面积、peak 柱峰值、area 半段柱面积'], ['daily_window', '日线参与计算的最近K线数'], ['recent_daily', '日线“近期标记”的K线数'], ['recent_weekly', '周线“近期标记”的K线数']]);
 }
 </script>
 </body>

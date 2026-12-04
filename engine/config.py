@@ -106,6 +106,8 @@ def validate_config(settings):
                 raise ValueError(f"{group}.{key} 须为有限正数")
     if cfg["profile"]["value_area"] > 1:
         raise ValueError("价值区占比上限为 1")
+    if cfg["chan"]["macd_algo"] not in ("area", "peak", "full_area"):
+        raise ValueError("未知背驰力度口径")
     if cfg["stage"]["rs_ma_weeks"] < 2:
         raise ValueError("Mansfield 窗口至少两周")
     wind = cfg["sources"]["wind"]
@@ -114,6 +116,8 @@ def validate_config(settings):
     wind.pop("bridge_url", None)
     if wind["mode"] not in ["auto", "windpy", "off"]:
         raise ValueError("未知 Wind 模式")
+    if cfg["sources"]["http"]["yahoo_client"] not in ("urlsession", "impersonate"):
+        raise ValueError("未知 Yahoo 网络客户端")
     for market in ("US", "HK", "CN", "IDX", "FUT"):
         if not isinstance(cfg["sources"][market], list) or any(
             s not in ("wind", "akshare", "yfinance") for s in cfg["sources"][market]

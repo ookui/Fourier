@@ -13,7 +13,10 @@ IDX = ["wind","akshare","yfinance"]
 FUT = ["wind","yfinance"]   # 期货连续合约：Wind 代码如 BTC.CME，公开源为 Yahoo 连续合约（BTC=F）
 [sources.wind]
 mode = "auto"
+[sources.http]
+yahoo_client = "impersonate"   # Yahoo 连接方式：impersonate 或 urlsession
 [sync]
+calendar_warning_days = 180
 history_start = ""   # 留空：从数据源最早可得的日期开始；填 YYYY-MM-DD 则从该日开始
 overlap_days = 5
 price_revision = 0.005
@@ -66,6 +69,11 @@ nodes = 3
 [chan]
 bi_strict = true
 bs_type = "1,1p,2,2s,3a,3b"
+# 一类买卖点的背驰过滤：离开中枢一笔的 MACD 力度 ≤ divergence_rate × 进入中枢一笔的力度才记录。
+# 大于 100 时不过滤（chan.py 默认）。macd_algo：full_area 笔内同向柱面积（缠论原文口径）、peak 柱峰值（chan.py 默认）、
+# area 半段柱面积（chan.py：进入笔从起点、离开笔从终点起，累加连续同号柱）。
+divergence_rate = 1.0
+macd_algo = "full_area"
 print_warning = false
 trigger_step = false
 daily_window = 1000
@@ -122,66 +130,80 @@ pass = "#2F9E5E"
 fail = "#E2711D"
 warn = "#D64545"
 [ui.icon_styles.paper]
-# 图标：三条谐波 1×、3×、5× 化作翻转的光带在同一中线上叠加，其和（软化的方波）以一条线穿过。
+# 图标：三条谐波 1×、3×、5× 化作翻转的光带在同一中线上叠加，其和（软化的方波）以一条线穿过，方波最大、居主体。
 # tile 图块上下渐变；blend 光带混合（multiply 正片叠底用于浅底，screen 滤色用于深底）；
-# harmonics 每条光带自左向右的两色；alpha 不透明度；widths 最大宽度；line 方波线左右两色；
-# line_width 平台处与跳变边的线宽；glow 方波线辉光；backglow 背后径向光；sheen 顶部高光；
-# periods 显示周期数，start 起始相位（周期）；amplitude 振幅。绘图空间 512，图块占 32–480。
+# harmonics 每条光带自左向右的两色；alpha 不透明度；widths 光带最大宽度；amplitude 谐波振幅（基波峰值为其 4/π 倍）；
+# square_amplitude 方波振幅；square_sharpness 方波陡度（越小跳变边越斜、转角越圆）；
+# line 方波线左右两色；line_width 平台处与跳变边的线宽；line_taper 线两端收尖长度（占全长比例）；
+# glow 方波线辉光；backglow 背后径向光；sheen 顶部高光；periods 显示周期数，start 起始相位（周期）。
+# 绘图空间 512，图块占 32–480。
 tile = ["#FFFFFF", "#ECEEF4"]
 blend = "multiply"
 harmonics = [["#FFC38A", "#FF8A80"], ["#FF9ED2", "#B79BFF"], ["#8FE3FF", "#8FA8FF"]]
 alpha = [0.95, 0.85, 0.8]
-widths = [52, 30, 19]
 line = ["#141A33", "#141A33"]
-line_width = [7, 2.6]
 periods = 1.5
 start = -0.25
-amplitude = 88
+amplitude = 60
+widths = [42, 26, 16]
+square_amplitude = 102
+square_sharpness = 2.8
+line_width = [22, 11]
+line_taper = 0.17
 [ui.icon_styles.night]
 tile = ["#1E2656", "#04050B"]
 blend = "screen"
 harmonics = [["#FFB347", "#FF5E62"], ["#FF4FB8", "#8E5CFF"], ["#36E2FF", "#3D7BFF"]]
 alpha = [0.92, 0.78, 0.68]
-widths = [52, 30, 19]
 line = ["#FFFFFF", "#FFFFFF"]
-line_width = [7.5, 2.8]
 glow = "#FFFFFF"
 backglow = "#4B5BFF"
 backglow_alpha = 0.22
 sheen = 0.06
 periods = 1.5
 start = -0.25
-amplitude = 88
+amplitude = 60
+widths = [42, 26, 16]
+square_amplitude = 102
+square_sharpness = 2.8
+line_width = [22, 11]
+line_taper = 0.17
 [ui.icon_styles.teal]
 tile = ["#103440", "#02080B"]
 blend = "screen"
 harmonics = [["#FFB347", "#FF6B6B"], ["#4FFFD0", "#1FB5FF"], ["#B38CFF", "#FF6FD8"]]
 alpha = [0.92, 0.76, 0.66]
-widths = [52, 30, 19]
 line = ["#FFE6B5", "#FFFFFF"]
-line_width = [7.5, 2.8]
 glow = "#FFE8B0"
 backglow = "#2EC4B6"
 backglow_alpha = 0.16
 sheen = 0.06
 periods = 1.5
 start = -0.25
-amplitude = 88
+amplitude = 60
+widths = [42, 26, 16]
+square_amplitude = 102
+square_sharpness = 2.8
+line_width = [22, 11]
+line_taper = 0.17
 [ui.icon_styles.single]
 tile = ["#1E2656", "#04050B"]
 blend = "screen"
 harmonics = [["#FFB347", "#FF5E62"], ["#FF4FB8", "#8E5CFF"], ["#36E2FF", "#3D7BFF"]]
 alpha = [0.92, 0.78, 0.68]
-widths = [60, 34, 22]
 line = ["#FFFFFF", "#FFFFFF"]
-line_width = [7.5, 2.8]
 glow = "#FFFFFF"
 backglow = "#4B5BFF"
 backglow_alpha = 0.22
 sheen = 0.06
 periods = 1.0
 start = 0.0
-amplitude = 94
+amplitude = 64
+widths = [48, 29, 18]
+square_amplitude = 106
+square_sharpness = 2.8
+line_width = [22, 11]
+line_taper = 0.17
 [markets]
 US = "XNYS"
 HK = "XHKG"

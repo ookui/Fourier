@@ -1,7 +1,37 @@
+import FourierEngine
 import AppKit
 import SwiftUI
 
-@main struct FourierApp: App {
+@main enum FourierMain {
+  @MainActor static func main() async {
+    let args = CommandLine.arguments
+    if args.dropFirst().first == "--studies-golden" {
+      StudyValidation.serve()
+    } else if args.dropFirst().first == "--wind-worker" {
+      WindWorker.run(frameworks: Bundle.main.privateFrameworksURL ?? Bundle.main.bundleURL)
+    } else if args.count == 3, args[1] == "--engine-server" {
+      do {
+        let engine = try openEngine(root: args[2], resources: Bundle.main.resourceURL!,
+                                    executable: Bundle.main.executableURL)
+        defer { engine.stop() }
+        while let line = readLine() {
+          var result: [String: Any] = [:]
+          do {
+            let row = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] ?? [:]
+            result["token"] = row["token"]
+            let arguments = try JSONValue(arguments: row["args"] as? [String: Any] ?? [:])
+            result["data"] = try await engine.handle(op: row["op"] as? String ?? "", args: arguments).raw
+          } catch { result["error"] = error.localizedDescription }
+          FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result) + Data([10]))
+        }
+      } catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1) }
+    } else {
+      FourierApp.main()
+    }
+  }
+}
+
+struct FourierApp: App {
   @StateObject private var model = Model()
   var body: some Scene {
     Window("Fourier", id: "workspace") {

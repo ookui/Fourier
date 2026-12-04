@@ -160,6 +160,12 @@ struct HomeView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         titleRow
+        if !m.home["source_alert"].string.isEmpty {
+          Button { m.sheet = "settings" } label: {
+            Label(m.home["source_alert"].string, systemImage: "exclamationmark.triangle.fill")
+              .foregroundStyle(m.color("caution"))
+          }.buttonStyle(.plain)
+        }
         if !m.archive, personalCount == 0 { GettingStarted() }
         if !m.archive { environment }
         listHeader

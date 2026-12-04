@@ -39,8 +39,10 @@ def schema():
             dict(id="sources", title="数据来源", icon="antenna.radiowaves.left.and.right", section="sources",
                  note="按市场设定取数的优先顺序：前一个来源失败时依次尝试下一个。首个成功的来源会固定到资产，之后可在资产右键菜单中切换。",
                  fields=[F(m, label, "order", "取数优先顺序", options=_orders()) for m, label in markets]
-                 + [F("mode", "Wind 连接方式", "choice", "自动：本机装有 WindPy 时使用；关闭：完全不调用 Wind。", section="sources.wind",
-                      options=[dict(value="auto", label="自动"), dict(value="windpy", label="本机 WindPy"), dict(value="off", label="关闭")])]),
+                 + [F("mode", "Wind 连接方式", "choice", "自动模式通过本机 Wind API 应用的 C++ SDK 取数，关闭后按市场配置使用其他来源。", section="sources.wind",
+                      options=[dict(value="auto", label="自动"), dict(value="windpy", label="本机 Wind C++ SDK"), dict(value="off", label="关闭")]),
+                    F("yahoo_client", "Yahoo 网络客户端", "choice", "选择 Yahoo 行情与财报日期请求使用的网络客户端。", section="sources.http",
+                      options=[dict(value="impersonate", label="curl-impersonate"), dict(value="urlsession", label="URLSession")])]),
             dict(id="sync", title="同步与日期", icon="calendar", section="sync",
                  note="影响所有资产的取数范围和更新节奏。修改历史起点只对之后全量更新的资产生效。",
                  fields=[
@@ -68,7 +70,7 @@ def schema():
                      F("data_dir", "数据目录", "text", "行情数据库所在目录。"),
                      F("database", "数据库文件名", "text"),
                      F("notes_export_dir", "笔记导出目录", "path", "留空时导出到工作目录。"),
-                     F("wind_python", "WindPy 位置", "path", "Wind API 应用中的 python 目录。"),
+                     F("wind_python", "回退引擎 WindPy 路径", "path", "Python 回退引擎使用的 Wind API 应用 python 目录。"),
                  ]),
         ]),
         dict(group="分析方法", blocks=[
@@ -109,6 +111,9 @@ def schema():
                 F("bs_type", "识别的买卖点", "multi", "至少选一类。3a：中枢在一类点之后；3b：中枢在一类点之前。", options=[
                     dict(value="1", label="1 一类"), dict(value="1p", label="1p 盘整背驰"), dict(value="2", label="2 二类"),
                     dict(value="2s", label="2s 类二"), dict(value="3a", label="3a 三类（后）"), dict(value="3b", label="3b 三类（前）")]),
+                F("divergence_rate", "背驰比例上限", "float", "离开中枢一笔的 MACD 力度不超过进入中枢一笔的此倍数，才记一类买卖点。1 表示力度不强于前一段；大于 100 时不过滤。"),
+                F("macd_algo", "背驰力度口径", "choice", "比较两笔力度所用的 MACD 指标。", options=[
+                    dict(value="full_area", label="笔内同向柱面积（缠论原文）"), dict(value="peak", label="柱峰值（chan.py 默认）"), dict(value="area", label="半段柱面积（chan.py）")]),
                 F("daily_window", "日线计算根数", unit="根"),
                 F("recent_daily", "日线近期标记", unit="根"),
                 F("recent_weekly", "周线近期标记", unit="根"),

@@ -1,3 +1,4 @@
+import FourierEngine
 import AppKit
 import SwiftUI
 
@@ -79,113 +80,6 @@ let icons = [
   "chan_w": "point.topleft.down.to.point.bottomright.curvepath", "levels": "square.3.layers.3d",
   "environment": "globe.asia.australia",
 ]
-
-struct EngineFailure: LocalizedError {
-  let message: String
-  var errorDescription: String? {
-    message
-  }
-}
-
-/// A single private pipe to the bundled calculation process. Responses can arrive out of order.
-final class Engine {
-  let process = Process()
-  private let input = Pipe(), output = Pipe()
-  private let lock = NSLock()
-  private var pending = [String: CheckedContinuation<J, Error>]()
-  private var stopped = false
-  init(root: String) throws {
-    let base = Bundle.main.resourceURL!
-    process.executableURL = base.appendingPathComponent("python/bin/python3.12")
-    process.arguments = [
-      "-B", base.appendingPathComponent("engine/server.py").path, root, "live",
-    ]
-    process.environment = ProcessInfo.processInfo.environment.merging([
-      "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUNBUFFERED": "1",
-    ]) { _, b in b }
-    process.standardInput = input
-    process.standardOutput = output
-    try process.run()
-    let reader = output.fileHandleForReading
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      var buffer = Data()
-      while true {
-        let data = reader.availableData
-        if data.isEmpty {
-          self?.failAll()
-          return
-        }
-        buffer.append(data)
-        while let nl = buffer.firstIndex(of: 10) {
-          let line = buffer[..<nl]
-          buffer.removeSubrange(...nl)
-          if let item = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
-            self?.receive(item)
-          }
-        }
-      }
-    }
-  }
-
-  private func receive(_ row: [String: Any]) {
-    lock.lock()
-    let c = pending.removeValue(forKey: row["token"] as? String ?? "")
-    lock.unlock()
-    if let error = row["error"] as? String {
-      c?.resume(throwing: EngineFailure(message: error))
-    } else {
-      c?.resume(returning: J(row["data"] ?? NSNull()))
-    }
-  }
-
-  private func failAll() {
-    lock.lock()
-    stopped = true
-    let calls = Array(pending.values)
-    pending.removeAll()
-    lock.unlock()
-    for c in calls {
-      c.resume(throwing: EngineFailure(message: "本地计算进程已退出。"))
-    }
-  }
-
-  var alive: Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    return !stopped && process.isRunning
-  }
-
-  func stop() {
-    try? input.fileHandleForWriting.close()
-    if process.isRunning {
-      process.terminate()
-    }
-    failAll()
-  }
-
-  func call(_ op: String, _ args: [String: Any] = [:]) async throws -> J {
-    let token = UUID().uuidString
-    var line = try JSONSerialization.data(withJSONObject: ["op": op, "args": args, "token": token])
-    line.append(10)
-    return try await withCheckedThrowingContinuation { cont in
-      lock.lock()
-      if stopped {
-        lock.unlock()
-        cont.resume(throwing: EngineFailure(message: "工作区已关闭"))
-        return
-      }
-      pending[token] = cont
-      do {
-        try input.fileHandleForWriting.write(contentsOf: line)
-        lock.unlock()
-      } catch {
-        pending.removeValue(forKey: token)
-        lock.unlock()
-        cont.resume(throwing: error)
-      }
-    }
-  }
-}
 
 struct ResearchLocation: Equatable {
   var page = "home"
@@ -276,7 +170,7 @@ func lessonKey(_ method: String) -> String {
   @Published var busy = Set<String>()
   @Published var progress = ""
   @Published var fetching = false
-  var engine: Engine?
+  var engine: (any Engine)?
   private var batchID: UUID?
   var root: String {
     UserDefaults.standard.string(forKey: "FourierWorkspace") ?? ""
@@ -309,7 +203,14 @@ func lessonKey(_ method: String) -> String {
     return value.isEmpty ? .accentColor : Color(hex: value)
   }
 
+  private var opening = UUID()
+  private var pendingOpen: Task<any Engine, Error>?
+  private var healthTask: Task<Void, Never>?
+
   func stopAll() {
+    opening = UUID()
+    healthTask?.cancel()
+    pendingOpen?.cancel()
     engine?.stop()
     engine = nil
   }
@@ -333,6 +234,9 @@ func lessonKey(_ method: String) -> String {
       forwardHistory.removeAll()
     }
     let keep = location
+    let ticket = UUID()
+    opening = ticket
+    healthTask?.cancel()
     engine?.stop()
     engine = nil
     batchID = nil
@@ -348,21 +252,43 @@ func lessonKey(_ method: String) -> String {
     home = J()
     fetching = true
     do {
-      let e = try Engine(root: root)
+      let path = root
+      let prior = pendingOpen
+      prior?.cancel()
+      let next = Task.detached(priority: .userInitiated) {
+        // A prior open may already own this directory's advisory lock.
+        if let prior, let retired = try? await prior.value { retired.stop() }
+        try Task.checkCancellation()
+        return try openEngine(root: path, resources: Bundle.main.resourceURL!, executable: Bundle.main.executableURL)
+      }
+      pendingOpen = next
+      let e = try await next.value
+      guard opening == ticket else { e.stop(); return }
+      pendingOpen = nil
       engine = e
       let h = try await e.call("home")
       guard engine === e else { return }
       home = h
       notice = h["warning"].string
       fetching = false
-      if !h["readonly"].flag { await updateAll(staleOnly: true) }
+      if !h["readonly"].flag {
+        healthTask = Task {
+          await e.checkSources()
+          if !Task.isCancelled, engine === e { await refresh() }
+        }
+        await updateAll(staleOnly: true)
+      }
       return
-    } catch { alert = error.localizedDescription }
+    } catch {
+      guard opening == ticket else { return }
+      pendingOpen = nil
+      alert = error.localizedDescription
+    }
     fetching = false
   }
 
   func call(_ op: String, _ args: [String: Any] = [:]) async throws -> J {
-    guard let engine else { throw EngineFailure(message: "工作区尚未打开") }
+    guard let engine else { throw EngineFailure("工作区尚未打开") }
     return try await engine.call(op, args)
   }
 
@@ -516,5 +442,11 @@ func lessonKey(_ method: String) -> String {
       alert = error.localizedDescription
       return false
     }
+  }
+}
+
+private extension Engine {
+  func call(_ op: String, _ args: [String: Any] = [:]) async throws -> J {
+    J(try await handle(op: op, args: JSONValue(arguments: args)).raw)
   }
 }

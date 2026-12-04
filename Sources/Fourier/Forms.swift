@@ -360,7 +360,7 @@ struct SettingsPane: View {
         HStack {
           Button("连接本机 Wind 并验证行情") {
             windBusy = true
-            windResult = "正在连接 WindPy。若 Wind 显示登录窗口，请在窗口中完成认证。"
+            windResult = "正在连接本机 Wind。若 Wind 显示登录窗口，请在窗口中完成认证。"
             Task {
               do {
                 windResult = try await m.call("wind_probe")["message"].string
@@ -372,7 +372,20 @@ struct SettingsPane: View {
           if windBusy { ProgressView().controlSize(.small) }
         }
         if !windResult.isEmpty { Text(windResult).textSelection(.enabled) }
-        Text("近 30 天数据源调用").font(.headline)
+        ForEach(s["calendars"].array.map(\.string), id: \.self) { Text($0).foregroundStyle(.orange) }
+        if !s["source_health"].array.isEmpty {
+          DisclosureGroup("数据源最近检查") {
+            ForEach(s["source_health"].array, id: \.healthEndpoint) { item in
+              HStack {
+                Image(systemName: item["ok"].flag ? "checkmark.circle" : "exclamationmark.triangle")
+                Text(item.healthEndpoint)
+                Spacer()
+                Text(item["message"].string).foregroundStyle(.secondary)
+              }.font(.caption)
+            }
+          }
+        }
+        Text("近期数据源调用").font(.headline)
         if s["usage"].array.isEmpty {
           Text("暂无调用记录。").foregroundStyle(.secondary)
         }
@@ -416,3 +429,5 @@ struct SettingsPane: View {
     }
   }
 }
+
+private extension J { var healthEndpoint: String { self["endpoint"].string } }

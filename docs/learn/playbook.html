@@ -5,19 +5,60 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>组合使用：场景要点</title>
 <link rel="stylesheet" href="common.css">
+<style>
+.lvl{display:inline-block;font-size:12px;font-weight:600;padding:0 7px;border-radius:9px;color:#fff;white-space:nowrap}
+.fun{display:flex;flex-direction:column;align-items:center;gap:6px}
+.fun .row{border-radius:8px;padding:8px 12px;cursor:pointer;border:1px solid var(--rule);background:var(--card);transition:box-shadow .15s}
+.fun .row:hover{box-shadow:0 0 0 2px var(--page)}
+.fun .row.on{box-shadow:0 0 0 2px var(--page)}
+.fun .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:14px}
+.fun .hd b{font-size:14.5px}
+.fun .cs{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:12.5px;color:var(--mute)}
+.fun .cs span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--s1);vertical-align:middle}
+.fun .cs span.cy::before{background:var(--s2)}.fun .cs span.cn::before{background:var(--s4)}
+.mx td{text-align:center;font-variant-numeric:tabular-nums;padding:6px 4px}
+.mx th{text-align:center}
+</style>
 </head>
 <body>
 <div class="page">
 <div class="crumb"></div>
-<h1>组合使用：场景要点怎样把六种方法放在一起</h1>
-<p class="lead">资产页右侧的“场景要点”不产生新的指标，只把六种方法已有的规则状态和价位，按建仓、加仓、减仓 / 风控三种情形重新排列。阶段分析和趋势模板决定能不能动，AVWAP、成交量分布、缠论通过关键价位梯决定在哪里动、错了在哪里认输。拖动下面的日期，看三张卡片在一只股票的不同阶段怎样变化。</p>
+<h1>组合使用：场景要点如何把六种方法组合起来</h1>
+<p class="lead">资产页右侧的“场景要点”不产生新的指标，只把六种方法已有的规则状态和价位，按建仓、加仓、减仓 / 风控三种情形重新排列。组合的逻辑是分层决策：先看市场环境是否允许入场，再看个股是否处于上升趋势，然后评估当前位置的风险，接着看是否出现入场触发，最后确定错了在哪里认输。阶段分析、趋势模板回答前两层，关键价位梯、AVWAP 和缠论回答后三层。</p>
+
+<section>
+<h2>决策的五个层次</h2>
+<p>下面的漏斗按观察日实时计算，每一层列出对应的条件，绿色为成立，红色为不成立。上一层不通过，下面各层的条件再好也不构成入场理由。点击某一层，右侧说明它回答什么问题、不满足时怎么处理。</p>
+<div class="grid">
+<div class="card"><div class="ctl" style="margin-top:0"><span class="small mute">观察日</span><input id="day" type="range" aria-label="选择观察日"><span class="small" id="dayT"></span></div><div class="fun" id="fun" style="margin-top:12px"></div></div>
+<div class="card rd" id="funRd"></div>
+</div>
+</section>
 
 <section>
 <h2>同一天，三种情形各看什么</h2>
-<div class="card"><div class="fig short"><svg id="ctx" role="img" aria-label="价格与阶段背景"></svg></div>
-<div class="ctl"><span class="small mute">观察日</span><input id="day" type="range" aria-label="选择观察日"><span class="small" id="dayT"></span></div></div>
-<div class="three" style="margin-top:14px" id="cards"></div>
+<p>三张卡片对应三种持仓状态。观察日与上方漏斗同步，也可以在下方的周期图上点选。</p>
+<div class="three" id="cards"></div>
 <p class="sample">示意数据：同一只合成股票及其基准。条件与阈值和 engine/playbook.py 相同，取自当前工作区的 [playbook]。示意页不计算缠论，与缠论有关的两条按“近期无卖点”处理，并标为示意。</p>
+</section>
+
+<section>
+<h2>一只股票的完整周期：三张卡片的结论怎样变化</h2>
+<p>把每隔两个交易日的结论排在时间轴上，可以看到场景要点在一个完整的上涨和下跌周期里怎样变化。上方为价格，底色为周线阶段；下方三行分别是建仓、加仓和风控卡片的结论。点击任意位置切换观察日。</p>
+<div class="grid">
+<div class="card"><div class="fig tall"><svg id="tl" role="img" aria-label="三张卡片结论的时间轴"></svg></div>
+<div class="legend"><span><i style="background:var(--pos)"></i>条件齐备 / 无警示</span><span><i style="background:var(--neu)"></i>差 1 项</span><span><i style="background:var(--cau)"></i>k/n 项具备 / 1–2 项警示</span><span><i style="background:var(--neg)"></i>多项警示</span></div></div>
+<div class="card rd" id="tlRd"></div>
+</div>
+</section>
+
+<section>
+<h2>条件不是独立证据</h2>
+<p>“条件齐备”的六项看起来像六个证据，实际上它们大多由同一段价格走势算出，往往同时成立、同时失效。下表用上面的周期样本，统计建仓卡片中每两项条件的一致率：同时成立或同时不成立的交易日占比。一致率越接近 100%，两项条件提供的信息越重复。</p>
+<div class="two">
+<div class="card scroll"><table class="mx" id="mx"></table></div>
+<div class="card rd" id="mxRd"></div>
+</div>
 </section>
 
 <section>
@@ -57,12 +98,38 @@
 </section>
 
 <section>
-<h2>读法建议</h2>
+<h2>分析意义：分开回答“方向”“赔率”和“认输位置”</h2>
+<p>组合的价值在于把三个不同的问题分开回答。阶段、模板和相对强度判断方向，决定这笔交易的胜率背景；价位梯和距离条件判断位置，决定赔率；失效价和防线决定错了在哪里认输，把单笔亏损限制在预算之内。单独使用任何一种方法，通常只回答其中一个问题。</p>
+<div class="scroll"><table><thead><tr><th>判断</th><th>可信度</th><th>说明</th></tr></thead><tbody>
+<tr><td>卡片如实汇总各方法当天的状态</td><td><span class="lvl" style="background:var(--pos)">大概率成立</span></td><td>场景要点是纯函数，只读取已计算的结果，不引入新的判断。</td></tr>
+<tr><td>条件之间高度相关</td><td><span class="lvl" style="background:var(--pos)">大概率成立</span></td><td>见上方一致率表。“条件齐备”的分量应按独立来源的个数而非条目数理解。</td></tr>
+<tr><td>处于上升趋势且相对强度为正的股票，后续表现倾向于强于市场</td><td><span class="lvl" style="background:var(--cau)">有依据的推测</span></td><td>横截面动量效应在学术研究中有长期证据，但存在动量崩溃的阶段，常见于熊市后的急速反弹。</td></tr>
+<tr><td>靠近支撑入场、以结构价位止损，盈亏比优于随意位置入场</td><td><span class="lvl" style="background:var(--cau)">有依据的推测</span></td><td>止损距离更短，同样的风险预算可以持有更大的仓位；前提是支撑在多数情况下能起作用。</td></tr>
+<tr><td>条件齐备之后的胜率和收益分布</td><td><span class="lvl" style="background:var(--neu)">不确定</span></td><td>Fourier 没有对这些组合做回测，阈值（模板 ≥ <span class="pp" data-k="template_min"></span>/8、距支撑 ≤ <span class="pp" data-k="risk_max_pct"></span>%、距 SMA50 ≤ <span class="pp" data-k="extended_pct"></span>%）是经验值。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>条件相互冲突时怎么处理</h2>
+<div class="scroll"><table><thead><tr><th>情形</th><th>含义</th><th>处理</th></tr></thead><tbody>
+<tr><td>个股条件齐备，基准处于第 4 阶段</td><td>环境层不通过，个股强势可能只是相对抗跌</td><td>降低仓位上限，或等基准脱离第 4 阶段；已持有的仓位收紧止损。</td></tr>
+<tr><td>建仓只差“距下方支撑 ≤ <span class="pp" data-k="risk_max_pct"></span>%”</td><td>方向成立，位置偏高</td><td>等回踩到最近的支撑汇合区；若当下买入，按止损距离缩小仓位。</td></tr>
+<tr><td>建仓只差“周线第 2 阶段（已确认）”</td><td>阶段刚切换，尚待连续周收盘确认</td><td>等一到两个周收盘；提前入场的仓位按试探处理。</td></tr>
+<tr><td>加仓条件齐备，风控卡片同时有 1 项警示</td><td>趋势仍在，短期出现瑕疵</td><td>风控优先：警示为“收盘跌破 SMA50”时暂缓加仓、不必减仓；警示为“阶段转为 3 或 4”时停止加仓，评估减仓。</td></tr>
+<tr><td>阶段 2 已确认，但距 SMA50 超过 <span class="pp" data-k="extended_pct"></span>%</td><td>价格延伸过度，回踩的概率和幅度都在增加</td><td>不追加；等回踩到最近财报 AVWAP 或 SMA50 附近并收回。</td></tr>
+<tr><td>风控出现 <span class="pp" data-k="warn_many"></span> 项及以上警示</td><td>多个层面同时转弱</td><td>按计划减仓；第一道防线失守后，以 MA30 周的周收盘作为第二道防线。</td></tr>
+<tr><td>日线与周线的缠论方向相反</td><td>小级别与大级别走势不一致</td><td>以周线为背景、日线为节奏：周线向上时，日线卖点只用于收紧止损。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>在投资中怎么用</h2>
 <ol class="pts">
-<li><b>先确认自己处在哪种情形。</b>三张卡片同时显示，但只有一张与你有关：没持有看建仓，持有看加仓和风控。持有时风控卡片优先，警示没有解除之前，加仓卡片即使齐备也不宜动。</li>
-<li><b>“差 1 项”要看差的是哪一项。</b>差“连续周收盘确认”，等一到两个周收盘即可；差“距下方支撑”，说明位置偏高，可以等回踩到参照价位附近；差“基准不在第 4 阶段”，说明大环境在走弱，个股条件再好也该降低仓位。</li>
-<li><b>警示的分量不同。</b>收盘跌破 SMA50 是短期信号，常在上升趋势中反复出现；阶段转为 3 或 4、周收盘跌破 MA30 周属于趋势层面的变化。前者可以收紧止损，后者对应真正的减仓。</li>
-<li><b>参照价位用来设计订单。</b>失效价和防线决定止损放在哪里，再由止损距离倒推仓位大小，比单纯看“条件齐备”更有用。</li>
+<li><b>先确认自己处在哪种情形。</b>三张卡片同时显示，只有与持仓状态对应的卡片有意义：未持有看建仓，已持有看加仓和风控。持有时风控卡片优先，警示解除之前，加仓卡片即使齐备也不宜加仓。</li>
+<li><b>“差 1 项”要看差的是哪一项。</b>缺少阶段确认时等待周收盘，位置偏高时等待回踩，环境不通过时降低仓位上限，具体见上方冲突表。</li>
+<li><b>警示的分量不同。</b>收盘跌破 SMA50 是短期信号，在上升趋势中常反复出现；阶段转为 3 或 4、周收盘跌破 MA30 周属于趋势层面的变化。前者收紧止损，后者对应减仓。</li>
+<li><b>用参照价位设计订单。</b>失效价和防线决定止损放在哪里，再由止损距离倒推仓位大小，方法见<a href="fourier://levels">关键价位梯</a>一篇。这一步对单笔结果的控制作用大于“条件齐备”本身。</li>
+<li><b>技术面之外的因素另行判断。</b>场景要点不含估值、基本面和组合层面的集中度。条件齐备说明技术面允许，是否买入、买多少，仍取决于这些因素。</li>
 </ol>
 </section>
 
@@ -71,7 +138,8 @@
 <ol class="pts">
 <li>条件之间高度相关：阶段 2、模板高分、收盘在均线上方往往同时成立，也同时失效。“条件齐备”的六项并非六个独立证据。</li>
 <li>场景要点只读技术状态，不含估值、基本面和仓位管理。卡片上的标签描述状态与价位，不是交易指令。</li>
-<li>阈值是经验数值。可以在 tamon.toml 的 [playbook] 里调整，调整后所有资产的卡片一起变化。</li>
+<li>阈值是经验数值，没有经过回测。可以在 tamon.toml 的 [playbook] 里调整，调整后所有资产的卡片一起变化。</li>
+<li>阶段 2 后期价格可能仍满足全部建仓条件，漏斗不区分上涨的早期和晚期；判断所处位置，要结合阶段持续时间和价格相对 SMA50 的延伸程度。</li>
 </ol>
 </section>
 <div class="next" id="next"></div>
@@ -101,47 +169,76 @@ function evaluate(d) {
   const req = ck => { const known = ck.filter(q => q.ok != null), k = known.filter(q => q.ok).length; if (!known.length) return ['资料不足', 'var(--neu)']; if (k === ck.length) return ['条件齐备', 'var(--pos)']; if (k === ck.length - 1) return ['差 1 项', 'var(--neu)']; return [`${k}/${ck.length} 项具备`, 'var(--cau)']; };
   const warn = ck => { const k = ck.filter(q => q.ok).length; if (!k) return ['无警示', 'var(--pos)']; return [`${k} 项警示`, k >= pb.warn_many ? 'var(--neg)' : 'var(--cau)']; };
   const entry = [
-    {l: '周线第 2 阶段（已确认）', ok: stage2, v: stLabel},
-    {l: `趋势模板 ≥ ${pb.template_min}/8`, ok: tok, v: score + '/8'},
-    {l: '相对强度为正', ok: rsPos, v: 'MRS ' + f2(mrs)},
-    {l: '基准不在第 4 阶段', ok: envOk, v: envLabel},
-    {l: `距下方支撑 ≤ ${pb.risk_max_pct}%`, ok: s1 ? -s1.distance <= pb.risk_max_pct : null, v: s1 ? `${f2(s1.price)}（${pct(s1.distance)}）` : '下方无参照价位'},
-    {l: '缠论日线近期无卖点', ok: true, v: '示意页按无卖点计'},
+    {k: 'stage', l: '周线第 2 阶段（已确认）', ok: stage2, v: stLabel},
+    {k: 'template', l: `趋势模板 ≥ ${pb.template_min}/8`, ok: tok, v: score + '/8'},
+    {k: 'rs', l: '相对强度为正', ok: rsPos, v: 'MRS ' + f2(mrs)},
+    {k: 'env', l: '基准不在第 4 阶段', ok: envOk, v: envLabel},
+    {k: 'risk', l: `距下方支撑 ≤ ${pb.risk_max_pct}%`, ok: s1 ? -s1.distance <= pb.risk_max_pct : null, v: s1 ? `${f2(s1.price)}（${pct(s1.distance)}）` : '下方无参照价位'},
+    {k: 'chan', l: '缠论日线近期无卖点', ok: true, v: '示意页按无卖点计'},
   ];
   const add = [
-    {l: '周线第 2 阶段（已确认）', ok: stage2, v: stLabel},
-    {l: '收盘在最近财报 AVWAP 上方', ok: earnPct == null ? null : earnPct > 0, v: earn ? `${f2(earn.value)}（${pct(earnPct)}）` : '—'},
-    {l: `趋势模板 ≥ ${pb.template_min}/8`, ok: tok, v: score + '/8'},
-    {l: `距 SMA50 ≤ ${pb.extended_pct}%`, ok: ext == null ? null : ext <= pb.extended_pct, v: `偏离 ${pct(ext)}`},
-    {l: '近期出现加仓触发', ok: trig.length > 0, v: [...new Set(trig)].join('、') || '近期无突破、回踩收回或买点'},
+    {k: 'stage', l: '周线第 2 阶段（已确认）', ok: stage2, v: stLabel},
+    {k: 'avwap', l: '收盘在最近财报 AVWAP 上方', ok: earnPct == null ? null : earnPct > 0, v: earn ? `${f2(earn.value)}（${pct(earnPct)}）` : '—'},
+    {k: 'template', l: `趋势模板 ≥ ${pb.template_min}/8`, ok: tok, v: score + '/8'},
+    {k: 'extended', l: `距 SMA50 ≤ ${pb.extended_pct}%`, ok: ext == null ? null : ext <= pb.extended_pct, v: `偏离 ${pct(ext)}`},
+    {k: 'trigger', l: '近期出现加仓触发', ok: trig.length > 0, v: [...new Set(trig)].join('、') || '近期无突破、回踩收回或买点'},
   ];
   const reduce = [
-    {l: '周线阶段转为 3 或 4', ok: [3, 4].includes(r.active) || [3, 4].includes(r.candidate), v: stLabel},
-    {l: '收盘跌破 SMA50', ok: c <= sma, v: 'SMA50 ' + f2(sma)},
-    {l: '收盘跌破最近财报 AVWAP', ok: earnPct == null ? null : earnPct < 0, v: earn ? `${f2(earn.value)}（${pct(earnPct)}）` : '—'},
-    {l: `趋势模板低于 ${pb.template_weak}/8`, ok: score < pb.template_weak, v: score + '/8'},
-    {l: '相对强度转负', ok: mrs == null ? null : mrs < 0, v: 'MRS ' + f2(mrs)},
-    {l: '缠论近期出现卖点', ok: false, v: '示意页按无卖点计'},
-    {l: '基准处于第 4 阶段', ok: er.active === 4 || er.candidate === 4, v: envLabel},
+    {k: 'stage', l: '周线阶段转为 3 或 4', ok: [3, 4].includes(r.active) || [3, 4].includes(r.candidate), v: stLabel},
+    {k: 'sma50', l: '收盘跌破 SMA50', ok: c <= sma, v: 'SMA50 ' + f2(sma)},
+    {k: 'avwap', l: '收盘跌破最近财报 AVWAP', ok: earnPct == null ? null : earnPct < 0, v: earn ? `${f2(earn.value)}（${pct(earnPct)}）` : '—'},
+    {k: 'template', l: `趋势模板低于 ${pb.template_weak}/8`, ok: score < pb.template_weak, v: score + '/8'},
+    {k: 'rs', l: '相对强度转负', ok: mrs == null ? null : mrs < 0, v: 'MRS ' + f2(mrs)},
+    {k: 'chan', l: '缠论近期出现卖点', ok: false, v: '示意页按无卖点计'},
+    {k: 'env', l: '基准处于第 4 阶段', ok: er.active === 4 || er.candidate === 4, v: envLabel},
   ];
   const pull = [[earn && earn.value, '最近财报 AVWAP'], [sma, 'SMA50']].filter(q => q[0] != null && q[0] < c).sort((a, b) => b[0] - a[0])[0];
+  const ma = S.ma[S.ma.length - 1];
   const lv = {
     entry: [r1 && ['突破参照', r1], s1 && ['回踩参照 · 失效价', s1], s2 && ['次级支撑', s2]],
     add: [r1 && ['突破加仓参照', r1], pull && ['回踩加仓参照', {price: pull[0], members: [{label: pull[1]}], distance: (pull[0] / c - 1) * 100}], s1 && ['加仓后防守位', s1]],
-    reduce: [s1 && ['第一道防线', s1], ['第二道防线', {price: S.ma[S.ma.length - 1], members: [{label: 'MA' + P.stage.ma_weeks + ' 周'}], distance: (S.ma[S.ma.length - 1] / c - 1) * 100}], r1 && ['上方压力', r1]],
+    reduce: [s1 && ['第一道防线', s1], ['第二道防线', {price: ma, members: [{label: 'MA' + P.stage.ma_weeks + ' 周'}], distance: (ma / c - 1) * 100}], r1 && ['上方压力', r1]],
   };
-  return {c, r, cards: [['entry', '建仓', '尚未持有', entry, req(entry), 'pass'], ['add', '加仓', '已持有、处于上升结构', add, req(add), 'pass'], ['reduce', '减仓 / 风控', '已持有', reduce, warn(reduce), 'warn']], lv};
+  return {c, r, entry, add, reduce, s1, ma, ext, cards: [['entry', '建仓', '尚未持有', entry, req(entry), 'pass'], ['add', '加仓', '已持有、处于上升结构', add, req(add), 'pass'], ['reduce', '减仓 / 风控', '已持有', reduce, warn(reduce), 'warn']], lv};
 }
-const ctx = canvas('ctx', (W, H) => {
-  const d = +dayR.value, x = sc(0, n - 1, 4, W - 8), lo = Math.min(...X.cl) * 0.95, hi = Math.max(...X.cl) * 1.03, y = sc(lo, hi, H - 8, 8), cw = (W - 12) / FULL.w.length;
-  let o = '';
-  FULL.rows.forEach((r, i) => { if (r.active) o += `<rect x="${x(FULL.w[i].start)}" y="0" width="${cw + 0.5}" height="${H}" fill="${SC[r.active]}" opacity=".1"/>`; });
-  o += `<path d="${line(X.cl, 0, n - 1, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="${x(d)}" x2="${x(d)}" y1="0" y2="${H}" stroke="var(--page)" stroke-width="2"/><circle cx="${x(d)}" cy="${y(X.cl[d])}" r="4.5" fill="var(--page)"/>`;
-  return o;
-});
+
+// ---------- 漏斗 ----------
+const LAYERS = [
+  {t: '环境', q: '市场环境是否允许入场？', w: 100, pick: R => [R.entry[3]],
+    why: '个股的上涨大多需要市场配合。基准处于第 4 阶段时，多数股票的突破更容易失败，强势股也可能只是相对抗跌。', fail: '不通过时降低仓位上限，或等待基准脱离第 4 阶段；已持有的仓位收紧止损。'},
+  {t: '趋势资格', q: '这只股票是否处于上升趋势？', w: 90, pick: R => [R.entry[0], R.entry[1], R.entry[2]],
+    why: '阶段分析看周线结构，趋势模板看日线均线排列，相对强度看它是否跑赢基准。三者共同回答方向，决定这笔交易的胜率背景。', fail: '不通过时不建仓、不加仓。三项高度相关，常同时成立或同时失效。'},
+  {t: '位置与风险', q: '现在的位置划算吗？', w: 78, pick: R => [R.entry[4], R.add[3], R.add[1]],
+    why: '离下方支撑越近，止损越短，同样的风险预算可以持有越大的仓位；离 SMA50 太远，回踩的概率和幅度都在增加。', fail: '不通过时等回踩到支撑汇合区，或按止损距离缩小仓位。'},
+  {t: '触发', q: '有没有入场的理由？', w: 66, pick: R => [R.add[4], R.entry[5]],
+    why: '放量突破、RS 创新高、锚回踩收回、日线买点等事件，说明价格刚刚给出确认。没有触发时，即使条件齐备，价格也可能长时间横盘。缠论日线卖点在这一层起否决作用。', fail: '没有触发时可以挂条件单等待，不必提前进场。'},
+  {t: '失效', q: '错了在哪里认输？', w: 54, pick: R => R.reduce.filter(q => q.ok),
+    why: '入场之前先确定失效价，入场之后按警示管理。第一道防线是下方最近一组价位，第二道防线是 MA30 周。', fail: '警示出现时，短期信号收紧止损，趋势层面的信号对应减仓。'},
+];
+let funSel = 2, cur = null;
+function funDraw() {
+  const R = cur;
+  $('fun').innerHTML = LAYERS.map((L, i) => {
+    const cs = L.pick(R), last = i === 4;
+    const st = last ? (cs.length ? (cs.length >= pb.warn_many ? 'var(--neg)' : 'var(--cau)') : 'var(--pos)') : cs.every(q => q.ok) ? 'var(--pos)' : cs.some(q => q.ok === false) ? 'var(--neg)' : 'var(--neu)';
+    const tag = last ? (cs.length ? cs.length + ' 项警示' : '无警示') : cs.every(q => q.ok) ? '通过' : '未通过';
+    const chips = last ? [['失效价 ' + (R.s1 ? f2(R.s1.price) : '—'), ''], ['MA' + P.stage.ma_weeks + ' 周 ' + f2(R.ma), '']].concat(cs.map(q => [q.l, 'cn'])) : cs.map(q => [q.l, q.ok == null ? '' : q.ok ? 'cy' : 'cn']);
+    return `<div class="row${funSel === i ? ' on' : ''}" data-i="${i}" style="width:${L.w}%;border-left:5px solid ${st}"><div class="hd"><span><b>${i + 1}. ${L.t}</b> <span class="mute">${L.q}</span></span><span style="color:${st};font-weight:600;white-space:nowrap">${tag}</span></div><div class="cs">${chips.map(([t, c]) => `<span class="${c}">${esc(t)}</span>`).join('')}</div></div>`;
+  }).join('');
+  const L = LAYERS[funSel], cs = L.pick(R);
+  const firstFail = LAYERS.findIndex((q, i) => i < 4 && q.pick(R).some(z => z.ok === false));
+  $('funRd').innerHTML = `<div><div class="small mute">第 ${funSel + 1} 层</div><div class="big" style="font-size:22px">${L.t}：${L.q}</div></div>
+  <div class="small"><b class="mute" style="display:block;font-size:12.5px">为什么放在这一层</b>${L.why}</div>
+  <ul class="chk">${(funSel === 4 ? R.reduce : cs).map(q => `<li>${q.ok == null ? '<b class="na">?</b>' : funSel === 4 ? (q.ok ? '<b class="no">!</b>' : '<b class="ok">✓</b>') : q.ok ? '<b class="ok">✓</b>' : '<b class="no">✕</b>'}<span>${q.l}<br><span class="v" style="white-space:normal">${esc(q.v)}</span></span><span></span></li>`).join('')}</ul>
+  <div class="small"><b class="mute" style="display:block;font-size:12.5px">不满足时</b>${L.fail}</div>
+  <div class="act">${firstFail < 0 ? '前四层都通过。' : `这一天最先未通过的是第 ${firstFail + 1} 层“${LAYERS[firstFail].t}”。`}</div>`;
+}
+$('fun').onclick = e => { const r = e.target.closest('.row'); if (r) { funSel = +r.dataset.i; funDraw(); } };
+
+// ---------- 卡片 ----------
 function cards() {
-  const d = +dayR.value, R = evaluate(d);
-  $('dayT').textContent = `${X.s[d].t} 收盘 ${f2(R.c)}`;
+  const R = cur;
+  $('dayT').textContent = `${X.s[+dayR.value].t} 收盘 ${f2(R.c)}`;
   const icon = (ok, mode) => ok == null ? '<b class="na">?</b>' : mode === 'warn' ? (ok ? '<b class="no">!</b>' : '<b class="ok">✓</b>') : (ok ? '<b class="ok">✓</b>' : '<b class="no">✕</b>');
   $('cards').innerHTML = R.cards.map(([k, t, scope, ck, [label, col], mode]) => `<div class="card rd" style="border-top:3px solid var(--sc-${k})">
     <div><div class="small mute">${t} · ${scope}</div><div class="big" style="color:${col};font-size:22px">${label}</div></div>
@@ -150,8 +247,64 @@ function cards() {
 }
 const st = document.documentElement.style, scn = FX.UI.scenario_colors || {};
 st.setProperty('--sc-entry', scn.entry || '#2F9E5E'); st.setProperty('--sc-add', scn.add || '#2F6FDB'); st.setProperty('--sc-reduce', scn.reduce || '#E2711D');
-dayR.oninput = () => { ctx(); cards(); };
-cards();
+
+// ---------- 周期时间轴 ----------
+const D0 = 300, STEP = 2, TL = [];
+let tlGeo = null;
+const tone = (lab, warnMode) => warnMode ? (lab === '无警示' ? 'var(--pos)' : +lab[0] >= pb.warn_many ? 'var(--neg)' : 'var(--cau)') : lab === '条件齐备' ? 'var(--pos)' : lab === '差 1 项' ? 'var(--neu)' : 'var(--cau)';
+const tl = canvas('tl', (W, H) => {
+  const ml = 70, mr = 8, x = sc(D0, n - 1, ml, W - mr), d = +dayR.value, pH = H - 3 * 26 - 30, lo = Math.min(...X.cl.slice(D0)) * 0.95, hi = Math.max(...X.cl.slice(D0)) * 1.03, y = sc(lo, hi, pH, 8), cw = (x(D0 + 5) - x(D0)) + 0.5;
+  let o = '';
+  FULL.rows.forEach((r, i) => { const s0 = FULL.w[i].start; if (r.active && s0 >= D0) o += `<rect x="${x(s0)}" y="0" width="${cw}" height="${pH + 4}" fill="${SC[r.active]}" opacity=".1"/>`; });
+  o += `<path d="${line(X.cl, D0, n - 1, x, y)}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`;
+  const rows = [['建仓', 0, false], ['加仓', 1, false], ['风控', 2, true]];
+  rows.forEach(([t, k, w], j) => {
+    const yy = pH + 14 + j * 26;
+    o += `<text x="4" y="${yy + 14}" class="b">${t}</text>`;
+    TL.forEach(z => o += `<rect x="${x(z.d - STEP / 2)}" y="${yy}" width="${Math.max(1, x(z.d + STEP / 2) - x(z.d - STEP / 2) + 0.4)}" height="20" fill="${tone(z.v[k], w)}" opacity=".85"/>`);
+    if (!TL.length) o += `<text x="${ml}" y="${yy + 14}">计算中…</text>`;
+  });
+  o += `<line x1="${x(d)}" x2="${x(d)}" y1="0" y2="${H - 8}" stroke="var(--page)" stroke-width="2"/><circle cx="${x(d)}" cy="${y(X.cl[d])}" r="4.5" fill="var(--page)"/>`;
+  [1, 2, 3, 4].forEach(s => { const r = FULL.rows.find(q => q.active === s && FULL.w[q.i].start >= D0); if (r) o += `<text x="${x(FULL.w[r.i].start) + 3}" y="14" style="fill:${SC[s]}">阶段 ${s}</text>`; });
+  tlGeo = {x0: ml, x1: W - mr};
+  return o;
+});
+$('tl').addEventListener('click', e => { if (!tlGeo) return; const b = $('tl').getBoundingClientRect(), d = Math.round(D0 + (e.clientX - b.left - tlGeo.x0) / (tlGeo.x1 - tlGeo.x0) * (n - 1 - D0)); if (d >= D0 && d < n) { dayR.value = d; update(); } });
+function runs(k, lab) { const out = []; let s = null; TL.forEach((z, i) => { const hit = z.v[k] === lab; if (hit && s == null) s = z; if ((!hit || i === TL.length - 1) && s != null) { out.push([s, hit ? z : TL[i - 1]]); s = null; } }); return out; }
+function tlRead() {
+  if (!TL.length) { $('tlRd').innerHTML = '<div class="small mute">正在逐日计算样本……</div>'; return; }
+  const cnt = (k, f) => TL.filter(z => f(z.v[k])).length, N = TL.length;
+  const eOK = cnt(0, v => v === '条件齐备'), aOK = cnt(1, v => v === '条件齐备'), many = cnt(2, v => v !== '无警示' && +v[0] >= pb.warn_many);
+  const byStage = s => { const z = TL.filter(q => q.st === s); return z.length ? Math.round(z.filter(q => q.v[0] === '条件齐备').length / z.length * 100) : null; };
+  const s2i = TL.findIndex(z => z.st === 2), s4 = TL.find((z, i) => i > s2i && z.st === 4), firstMany = TL.find((z, i) => i > s2i && z.v[2] !== '无警示' && +z.v[2][0] >= pb.warn_many);
+  const lead = firstMany && s4 ? Math.round((s4.d - firstMany.d)) : null;
+  $('tlRd').innerHTML = `<div><div class="small mute">样本 ${N} 个交易日（每 ${STEP} 日一个）</div><div class="big" style="font-size:22px">建仓齐备 ${Math.round(eOK / N * 100)}% · 加仓齐备 ${Math.round(aOK / N * 100)}%</div></div>
+  <div class="kv"><span>阶段 2 中建仓齐备的比例</span><span>${byStage(2) ?? '—'}%</span><span>阶段 3 中建仓齐备的比例</span><span>${byStage(3) ?? '—'}%</span><span>风控达到 ${pb.warn_many} 项警示的样本</span><span>${many} 个</span><span>进入阶段 2 后首次达到 ${pb.warn_many} 项警示</span><span>${firstMany ? X.s[firstMany.d].t : '—'}</span><span>阶段 4 开始</span><span>${s4 ? X.s[s4.d].t : '—'}</span></div>
+  <div class="act">建仓条件齐备集中在阶段 2，几乎覆盖整个上涨期，包括后段。漏斗回答“是否可以入场”，不回答“还剩多少空间”；判断上涨处于早期还是晚期，要结合阶段持续时间和价格相对 SMA50 的延伸。${lead != null && lead > 0 ? `风控警示在顶部前后迅速累积，本例中多项警示比阶段 4 早约 ${lead} 个交易日出现。` : ''}</div>`;
+}
+
+// ---------- 一致率矩阵 ----------
+const KEYS = [['stage', '阶段 2'], ['template', '模板'], ['rs', 'RS 为正'], ['env', '基准'], ['risk', '距支撑']];
+function mxDraw() {
+  if (!TL.length) { $('mx').innerHTML = '<tr><td class="mute">计算中…</td></tr>'; $('mxRd').innerHTML = ''; return; }
+  const v = TL.map(z => KEYS.map(([k]) => z.e[k])), agree = (a, b) => { const z = v.filter(r => r[a] != null && r[b] != null); return z.filter(r => r[a] === r[b]).length / z.length; };
+  let h = `<thead><tr><th></th>${KEYS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>`;
+  KEYS.forEach(([, la], a) => { h += `<tr><th style="text-align:left">${la}</th>${KEYS.map((_, b) => { if (a === b) return '<td class="mute">—</td>'; const g = agree(a, b); return `<td style="background:color-mix(in srgb,var(--page) ${Math.round(Math.max(0, g - 0.5) * 2 * 60)}%,transparent)">${Math.round(g * 100)}%</td>`; }).join('')}</tr>`; });
+  $('mx').innerHTML = h + '</tbody>';
+  const p = KEYS.map((_, i) => v.filter(r => r[i]).length / v.length), all = v.filter(r => r.every(Boolean)).length / v.length, prod = p.reduce((a, b) => a * b, 1);
+  $('mxRd').innerHTML = `<div><div class="small mute">五项同时成立的样本占比</div><div class="big">实际 ${Math.round(all * 100)}%</div><div class="small mute">若五项相互独立，应约为 ${Math.round(prod * 100)}%</div></div>
+  <div class="kv">${KEYS.map(([, l], i) => `<span>${l} 单项成立</span><span>${Math.round(p[i] * 100)}%</span>`).join('')}</div>
+  <div class="act">实际同时成立的比例是独立假设下的 ${(all / prod).toFixed(1)} 倍，说明这些条件多数时候一起出现。阶段 2、模板和相对强度描述的是同一件事的不同侧面；“距支撑”衡量位置，与前三项的一致率较低，提供的是另一类信息。</div>`;
+}
+function compute() {
+  let d = D0;
+  const chunk = () => { const t = performance.now(); while (d < n && performance.now() - t < 30) { const R = evaluate(d); TL.push({d, v: R.cards.map(c => c[4][0]), st: R.r.active, e: Object.fromEntries(R.entry.map(q => [q.k, q.ok]))}); d += STEP; } tl(); if (d < n) setTimeout(chunk, 0); else { tlRead(); mxDraw(); } };
+  setTimeout(chunk, 50);
+}
+
+function update() { cur = evaluate(+dayR.value); funDraw(); cards(); tl(); }
+dayR.oninput = update;
+update(); tlRead(); mxDraw(); compute();
 }
 </script>
 </body>

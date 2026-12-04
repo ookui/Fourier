@@ -1,10 +1,12 @@
 # Fourier · 技术分析研习
 
-Fourier 是面向 Apple Silicon Mac 的中文原生桌面应用。主窗口、分栏、设置、笔记编辑和 K 线图采用 SwiftUI、AppKit 与 Canvas。Python 3.12、行情库和 chan.py 随应用分发，双击即可运行。
+Fourier 是面向 Apple Silicon Mac 的中文原生桌面应用。主窗口、分栏、设置、笔记编辑和 K 线图采用 SwiftUI、AppKit 与 Canvas。FourierEngine 在应用内计算日周线、八项分析与场景要点。行情、复权因子和笔记沿用现有 SQLite 工作区。
 
 ## 打开应用
 
 项目中的 `dist/Fourier.app` 可以直接打开。分发包为 `dist/Fourier-macOS-arm64.zip`，解压后可将 Fourier 拖入“应用程序”。编译目标为 macOS 14 及以上，实际验证环境为 Apple Silicon、macOS 27.2.1。本构建采用本机临时签名，未进行 Apple Developer ID 公证。
+
+在本机八资产工作区副本上，启动引擎至首页数据返回的中位数为 154 毫秒，原版为 1.329 秒。NVDA 最近 2,514 个交易日的八项分析耗时从 235.88 毫秒降至 7.18 毫秒。测试条件与回归结果见 [迁移记录](docs/DECISIONS.md)。
 
 默认界面使用浅灰工作区、灰色侧栏和白色内容卡片。前进、后退、当前位置和同步状态位于同一行窗口工具栏。
 
@@ -17,6 +19,8 @@ Fourier 是面向 Apple Silicon Mac 的中文原生桌面应用。主窗口、�
 3. **点进依据**。点击任一条件或价位，切换到提供依据的方法：图表画出该方法的图层，右栏下方展示结论、规则、事件、说明和笔记。图表上方的方法按钮用于切换方法，每个方法一种颜色，悬停显示简介与当前结论，圆点颜色表示状态；按钮旁的小字“叠加”把该方法的图层画到同一张图上。拖动两栏之间的竖线可调整右栏宽度。
 4. **回放复盘**。点击图表上方“回放”或按 ⌥R，选择日期后用 ⌥← / ⌥→ 逐根推进。场景要点和当前方法按回放日期重算。锚定 VWAP、阶段、趋势模板和成交量分布可用“参数”临时调整并与默认结果对照。
 5. **维护数据**。资产页右上角“⋯”和资产行的右键菜单提供更新、强制全量更新、切换数据源并比较历史、Wind 即时报价、编辑资料与基准、归档和删除。删除会先把笔记导出到工作目录的“已删除资产”文件夹；默认基准指数不可删除。在左栏“归档”中右键恢复。
+
+每日首次打开后，「设置与数据 → 数据调用」显示各行情接口的最近检查结果。接口失败时，首页显示「数据源异常」。交易日历覆盖少于 180 天时，同一设置页会列出市场及截止日期。
 
 完整说明和快捷键见“帮助 → Fourier 使用说明”（⌘?）。
 
@@ -50,35 +54,55 @@ Fourier 是面向 Apple Silicon Mac 的中文原生桌面应用。主窗口、�
 
 默认目录为 `~/Library/Mobile Documents/com~apple~CloudDocs/LakeHouse/Fourier`。设置（⌘,）可选择其他目录，也可编辑有注释的 `tamon.toml`。行情位于 `data/fourier.sqlite3`，可单独指定 `paths.data_dir`。切换目录后打开目标目录中的数据库。个人工作区和历史案例使用独立数据库。
 
-三地的默认基准分别为标普 500、恒生指数、沪深 300。历史起点默认留空，即从数据源能提供的最早日期开始取数（例如标普 500 可回溯至 1920 年代）；也可在配置中指定日期。起点改得更早后，已有资产在下次更新时自动全量补齐早期历史，旧记录先归档。Wind 自动模式使用本机 WindPy，公开数据源按市场配置使用。首个成功来源会固定到资产。更新失败时仍可查看已有记录。
+三地的默认基准分别为标普 500、恒生指数、沪深 300。历史起点默认留空，即从数据源能提供的最早日期开始取数（例如标普 500 可回溯至 1920 年代）；也可在配置中指定日期。起点改得更早后，已有资产在下次更新时自动全量补齐早期历史，旧记录先归档。Wind 自动模式通过本机 Wind API 的 C++ SDK 取数。公开源按市场配置使用，每次请求写入来源记录。首个成功来源会固定到资产。更新失败时仍可查看已有记录。
 
-主源在收盘后尚未发布当日日线时（例如新浪港股日线常晚于收盘数小时），更新会从 Wind WSQ 或 Yahoo 补齐缺失的收盘日，标为补齐数据，主源追上后自动替换。交易时段内手动更新会读取当日K线作为盘中价，按现价假设收盘计入分析，不写入日线库；资产页和首页标“盘中”及报价时间。缠论买卖点、周线阶段和放量突破以收盘为准。来源变更和历史修订的比较报告见“设置与数据”。
+主源在收盘后尚未发布当日日线时（例如新浪港股日线常晚于收盘数小时），更新会从 Wind WSQ 或 Yahoo 补齐缺失的收盘日，标为补齐数据，主源追上后自动替换。交易时段内手动更新会读取当日K线作为盘中价，按现价假设收盘计入分析，不写入日线库；资产页和首页标“盘中”及报价时间。缠论买卖点、周线阶段和放量突破以收盘为准。缠论一类买卖点按背驰过滤：离开中枢一笔的 MACD 力度不超过进入中枢一笔的 divergence_rate 倍（默认 1.0，口径 full_area 为笔内同向柱面积）才记录，未记录的一类点之后不再识别二类、类二和三类点；divergence_rate 大于 100 时恢复 chan.py 的不过滤行为。来源变更和历史修订的比较报告见“设置与数据”。
 
 ## 从源码构建
 
-需要 Apple Silicon Mac 和 Xcode Command Line Tools。构建脚本首次运行会下载固定版 Python 并安装锁定的依赖。可用 `PIP_INDEX_URL` 指定可访问的 Python 镜像。
+Apple Silicon Mac 需要安装 Xcode Command Line Tools。首次构建由 SwiftPM 解析固定版本的 TOMLKit，打包脚本下载并校验 curl-impersonate 的 arm64 动态库。构建机已安装 Wind API 时，脚本会编译 Wind C++ 桥接库。使用 Wind 的目标 Mac 也需要安装并登录 Wind API。
 
 ```sh
-./scripts/build.sh
-.build/runtime-download/python/bin/python3.12 -m unittest discover -s tests -v
-open dist/Fourier.app
+./scripts/test-swift.sh
+./scripts/build.sh --stage .build/release-candidate
+```
+
+`--stage` 将签名应用和压缩包写入指定目录。省略参数会在 `.build` 下新建候选目录，脚本在结束时打印完整路径。通过比对后运行 `./scripts/build.sh --publish .build/release-candidate`，将已验证的候选包原样发布到 `dist/Fourier.app` 与 `dist/Fourier-macOS-arm64.zip`。上一份发行包保存在脚本打印的 `prior-release` 目录。
+
+开发机用 Python 3.12 和 `requirements.lock` 更新交易日历和回归样本。每年运行一次 `scripts/export_calendars.py`，上交所日历保留上游已公布的最后交易日。以下命令在已安装锁定依赖的开发环境中运行，比较脚本只在工作区副本上执行。
+
+```sh
+python -m unittest discover -s tests
+python scripts/export_calendars.py
+python scripts/export_goldens.py
+python scripts/export_chan_goldens.py
+python scripts/check_studies.py --binary .build/release-candidate/Fourier.app/Contents/MacOS/Fourier
+python scripts/check_calendars.py
+python scripts/compare_mutations.py --app .build/release-candidate/Fourier.app --report .build/mutations.jsonl
+python scripts/compare_engines.py "/path/to/Fourier-workspace" --app .build/release-candidate/Fourier.app --report .build/compare.jsonl
+```
+
+迁移期内可指定上一版完整的应用运行 Python 引擎，当前版本的发行包只携带 Swift 引擎。以下示例从本项目打开回退版本。
+
+```sh
+FOURIER_ENGINE=python FOURIER_PYTHON_APP="$PWD/.build/legacy/Fourier.app" dist/Fourier.app/Contents/MacOS/Fourier
 ```
 
 | 路径 | 内容 |
 | --- | --- |
-| Sources/Fourier | 原生窗口：首页（Home）、资产工作台（Asset）、场景要点与方法列表（Scenario）、指标学习（Lesson）、引导（Guide）、图表 |
-| engine | 本地计算进程、场景要点（playbook.py）、SQLite 存储、分市场交易日历与数据适配器 |
-| tamon.toml | 首次启动的配置模板 |
-| vendor/chanpy | 固定版本引擎、MIT 许可证和内存输入适配器 |
-| docs/methods | 六篇内置方法说明（资产页“说明”标签） |
-| docs/learn | 指标学习图解：每种方法一页 HTML，共用 common.js / common.css，由 Lesson.swift 以 WKWebView 打开 |
-| tests | 纯计算、存储、回放、案例快照与上游绘图结构核对 |
-| docs/DECISIONS.md | 取数实测、性能口径与实现边界 |
+| Sources/Fourier | macOS 研究工作台、图表和设置 |
+| Sources/FourierEngine | 进程内计算、SQLite、市场日历、数据适配与同步 |
+| Sources/WindBridge | 调用本机 Wind C++ SDK 的桥接库 |
+| tamon.toml | 默认路径、阈值、窗口与配色 |
+| Resources/calendars | 交易所时区以及每日开盘、午休、收盘时间 |
+| engine、vendor/chanpy | 迁移比对使用的 Python 实现及固定的缠论参考代码 |
+| docs/methods、docs/learn | 资产页的方法说明与指标学习图解 |
+| tests、docs/DECISIONS.md | 回归样本、测试、性能口径与实现边界 |
 
 ## 本机 Wind
 
-在「设置与数据 → 数据调用」选择「连接本机 Wind 并验证行情」。如 SDK 弹出认证窗口，在 Wind 手机端扫码并确认。连接结果会显示沪深 300 的历史收盘价。历史字段为空时，程序另查 WSQ 并列出两个端点的状态。资产页的「Wind 即时报价」可单独查看交易所时间、最新价与昨收。日线和指标继续采用该资产的历史行情源。当前工作区复用此登录会话，切换工作区后重新连接。已使用公开行情的资产可以通过右键菜单「切换数据源并全量比较」切换到 windpy，历史版本会归档。
+在「设置与数据 → 数据调用」选择「连接本机 Wind 并验证行情」。如 SDK 弹出认证窗口，在 Wind 手机端扫码并确认。Mac 上应安装并登录独立的「Wind API」应用。连接结果会显示沪深 300 的历史收盘价。历史字段为空时，程序另查 WSQ 并列出两个端点的状态。资产页的「Wind 即时报价」可单独查看交易所时间、最新价与昨收。日线和指标继续采用该资产的历史行情源。当前工作区复用此登录会话，切换工作区后重新连接。已使用公开行情的资产可以通过右键菜单「切换数据源并全量比较」切换到 windpy，历史版本会归档。
 
 ## 案例与回归数据
 
-正式案例在 `engine/data/cases`。运行 `.build/runtime-download/python/bin/python3 -B scripts/refresh_cases.py` 可在打包前更新六组行情，只有全部资产达到各自市场最近收盘日才生成新快照。行情取数记录在 `.build/case-downloads` 工作区。公司财报公告日期及原始出处见同目录的 `earnings.json`。旧版案例库首次以可写方式打开时自动升级，保留笔记和锚点。固定 2025 年末的 CSV 仅供测试使用。
+正式案例在 `engine/data/cases`。在锁定依赖的开发环境中运行 `python -B scripts/refresh_cases.py` 可在打包前更新六组行情，只有全部资产达到各自市场最近收盘日才生成新快照。行情取数记录在 `.build/case-downloads` 工作区。公司财报公告日期及原始出处见同目录的 `earnings.json`。旧版案例库首次以可写方式打开时自动升级，保留笔记和锚点。固定 2025 年末的 CSV 仅供测试使用。

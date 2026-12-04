@@ -1,0 +1,137 @@
+[
+  {"group": "公共", "blocks": [
+    {"id": "sources", "title": "数据来源", "icon": "antenna.radiowaves.left.and.right", "section": "sources", "note": "按市场设定取数的优先顺序：前一个来源失败时依次尝试下一个。首个成功的来源会固定到资产，之后可在资产右键菜单中切换。", "fields": [
+      {"key": "US", "label": "美股", "kind": "order", "help": "取数优先顺序"},
+      {"key": "HK", "label": "港股", "kind": "order", "help": "取数优先顺序"},
+      {"key": "CN", "label": "A 股", "kind": "order", "help": "取数优先顺序"},
+      {"key": "IDX", "label": "指数", "kind": "order", "help": "取数优先顺序"},
+      {"key": "FUT", "label": "期货", "kind": "order", "help": "取数优先顺序"},
+      {"key": "mode", "label": "Wind 连接方式", "kind": "choice", "help": "自动模式通过本机 Wind API 应用的 C++ SDK 取数，关闭后按市场配置使用其他来源。", "options": [{"value": "auto", "label": "自动"}, {"value": "windpy", "label": "本机 Wind C++ SDK"}, {"value": "off", "label": "关闭"}], "section": "sources.wind"},
+      {"key": "yahoo_client", "label": "Yahoo 网络客户端", "kind": "choice", "help": "选择 Yahoo 行情与财报日期请求使用的网络客户端。", "options": [{"value":"impersonate","label":"curl-impersonate"},{"value":"urlsession","label":"URLSession"}], "section":"sources.http"}
+    ]},
+    {"id": "sync", "title": "同步与日期", "icon": "calendar", "section": "sync", "note": "影响所有资产的取数范围和更新节奏。修改历史起点只对之后全量更新的资产生效。", "fields": [
+      {"key": "history_start", "label": "历史起点", "kind": "start", "help": "默认取数据源能提供的最早日期。改为更早的起点后，已有资产在下次更新时补齐早期历史。"},
+      {"key": "refresh_minutes", "label": "自动刷新间隔", "help": "程序打开期间定时检查未更新的资产。", "unit": "分钟"},
+      {"key": "overlap_days", "label": "增量重叠天数", "help": "增量更新时重新拉取最近几天，用来发现历史修订。", "unit": "日"},
+      {"key": "event_days", "label": "近期事件天数", "help": "事件列表与场景触发只看最近几个交易日（阶段事件按周另计）。", "unit": "交易日"},
+      {"key": "earnings_days", "label": "财报日期刷新周期", "help": "多久重新查询一次财报日期。", "unit": "日"},
+      {"key": "earnings_age_days", "label": "财报日期过期天数", "help": "最近财报距今超过此天数时提前查询下一次。", "unit": "日"},
+      {"key": "timeout", "label": "公开源超时", "unit": "秒"},
+      {"key": "wind_timeout", "label": "Wind 超时", "unit": "秒"},
+      {"key": "wind_login_seconds", "label": "Wind 登录等待", "unit": "秒"},
+      {"key": "usage_days", "label": "调用记录保留", "help": "“数据调用”页统计的天数。", "unit": "日"},
+      {"key": "price_revision", "label": "价格修订阈值", "kind": "float", "help": "重叠区间收盘差异超过此比例记为历史修订并归档旧值。"},
+      {"key": "volume_revision", "label": "成交量修订阈值", "kind": "float"},
+      {"key": "factor_tolerance", "label": "复权因子容差", "kind": "float"},
+      {"key": "quote_rounding_relative", "label": "报价舍入容差", "kind": "float", "help": "高低价与开收盘相差小于此比例时视为舍入误差。"}
+    ]},
+    {"id": "benchmarks", "title": "默认基准", "icon": "globe.asia.australia", "section": "benchmarks.default", "note": "新添加资产时按市场选用的基准指数，用于相对强度和基准环境。已有资产的基准在“编辑资料与基准”中单独修改。", "fields": [
+      {"key": "US", "label": "美股", "kind": "choice"},
+      {"key": "HK", "label": "港股", "kind": "choice"},
+      {"key": "CN", "label": "A 股", "kind": "choice"},
+      {"key": "FUT", "label": "期货", "kind": "choice"}
+    ]},
+    {"id": "paths", "title": "路径", "icon": "folder", "section": "paths", "note": "相对路径以工作目录为起点。切换工作目录请用“工作区”页。", "fields": [
+      {"key": "data_dir", "label": "数据目录", "kind": "text", "help": "行情数据库所在目录。"},
+      {"key": "database", "label": "数据库文件名", "kind": "text"},
+      {"key": "notes_export_dir", "label": "笔记导出目录", "kind": "path", "help": "留空时导出到工作目录。"},
+      {"key": "wind_python", "label": "回退引擎 WindPy 路径", "kind": "path", "help": "Python 回退引擎使用的 Wind API 应用 python 目录。"}
+    ]}
+  ]},
+  {"group": "分析方法", "blocks": [
+    {"id": "stage", "title": "阶段与相对强度", "icon": "waveform.path.ecg", "section": "stage", "lesson": "stage", "fields": [
+      {"key": "ma_weeks", "label": "阶段均线", "help": "判断阶段的长期周均线。", "unit": "周"},
+      {"key": "short_weeks", "label": "短周均线", "help": "只作图层和价位。", "unit": "周"},
+      {"key": "long_weeks", "label": "长周均线", "help": "只作图层。", "unit": "周"},
+      {"key": "slope_lookback", "label": "斜率回看", "unit": "周"},
+      {"key": "slope_flat_pct", "label": "走平阈值", "kind": "float", "help": "每周斜率在 ± 此值内视为走平。", "unit": "%/周"},
+      {"key": "confirm_weeks", "label": "确认周数", "help": "原始判定需连续出现的完整周数。", "unit": "周"},
+      {"key": "rs_ma_weeks", "label": "MRS 均值窗口", "unit": "周"},
+      {"key": "rs_change_weeks", "label": "MRS 变化回看", "unit": "周"},
+      {"key": "breakout_vol_ratio", "label": "放量突破门槛", "kind": "float", "help": "确认周成交量与此前平均量之比。", "unit": "倍"},
+      {"key": "volume_weeks", "label": "平均量周数", "unit": "周"},
+      {"key": "event_weeks", "label": "事件保留", "unit": "周"}
+    ]},
+    {"id": "trend", "title": "趋势模板", "icon": "checklist", "section": "trend", "lesson": "trend_template", "fields": [
+      {"key": "fast", "label": "短期均线", "unit": "日"},
+      {"key": "mid", "label": "中期均线", "unit": "日"},
+      {"key": "slow", "label": "长期均线", "unit": "日"},
+      {"key": "rising_days", "label": "长期均线上行回看", "unit": "交易日"},
+      {"key": "year", "label": "年内高低点窗口", "unit": "交易日"},
+      {"key": "low_multiple", "label": "低点倍数", "kind": "float", "help": "收盘须不低于年内低点 × 此倍数。", "unit": "倍"},
+      {"key": "high_multiple", "label": "高点倍数", "kind": "float", "help": "收盘须不低于年内高点 × 此倍数。", "unit": "倍"},
+      {"key": "neutral_score", "label": "中性色最低条数", "help": "也是“模板破坏”的判定线。", "unit": "条"}
+    ]},
+    {"id": "avwap", "title": "锚定 VWAP", "icon": "scope", "section": "avwap", "lesson": "avwap", "fields": [
+      {"key": "year", "label": "高低点锚窗口", "unit": "交易日"},
+      {"key": "test_pct", "label": "测试距离", "kind": "float", "help": "“测试中”和“回踩收回”的距离。", "unit": "%"},
+      {"key": "event_days", "label": "事件天数", "unit": "交易日"}
+    ]},
+    {"id": "profile", "title": "成交量分布", "icon": "chart.bar.xaxis", "section": "profile", "lesson": "volume_profile", "fields": [
+      {"key": "window", "label": "统计窗口", "unit": "交易日"},
+      {"key": "bins", "label": "价格分档", "unit": "档"},
+      {"key": "value_area", "label": "价值区占比", "kind": "float", "help": "0 到 1 之间，0.7 即 70%。"},
+      {"key": "nodes", "label": "节点个数", "help": "列出的高量、低量节点数。", "unit": "个"}
+    ]},
+    {"id": "chan", "title": "缠论", "icon": "point.topleft.down.to.point.bottomright.curvepath", "section": "chan", "lesson": "chan", "fields": [
+      {"key": "bi_strict", "label": "严格笔", "kind": "bool", "help": "两分型中心至少相隔 4 根合并后K线。"},
+      {"key": "bs_type", "label": "识别的买卖点", "kind": "multi", "help": "至少选一类。3a：中枢在一类点之后；3b：中枢在一类点之前。", "options": [{"value": "1", "label": "1 一类"}, {"value": "1p", "label": "1p 盘整背驰"}, {"value": "2", "label": "2 二类"}, {"value": "2s", "label": "2s 类二"}, {"value": "3a", "label": "3a 三类（后）"}, {"value": "3b", "label": "3b 三类（前）"}]},
+      {"key": "divergence_rate", "label": "背驰比例上限", "kind": "float", "help": "离开中枢一笔的 MACD 力度不超过进入中枢一笔的此倍数，才记一类买卖点。1 表示力度不强于前一段；大于 100 时不过滤。"},
+      {"key": "macd_algo", "label": "背驰力度口径", "kind": "choice", "help": "比较两笔力度所用的 MACD 指标。", "options": [{"value": "full_area", "label": "笔内同向柱面积（缠论原文）"}, {"value": "peak", "label": "柱峰值（chan.py 默认）"}, {"value": "area", "label": "半段柱面积（chan.py）"}]},
+      {"key": "daily_window", "label": "日线计算根数", "unit": "根"},
+      {"key": "recent_daily", "label": "日线近期标记", "unit": "根"},
+      {"key": "recent_weekly", "label": "周线近期标记", "unit": "根"},
+      {"key": "trigger_step", "label": "逐步触发计算", "kind": "bool", "help": "chan.py 调试选项，一般保持关闭。"},
+      {"key": "print_warning", "label": "打印引擎警告", "kind": "bool", "help": "chan.py 调试选项，一般保持关闭。"}
+    ]},
+    {"id": "levels", "title": "关键价位梯", "icon": "square.3.layers.3d", "section": "levels", "lesson": "levels", "fields": [
+      {"key": "merge_pct", "label": "合并距离", "kind": "float", "help": "同侧价位相距不足此值时合并为一组。", "unit": "%"},
+      {"key": "nearby", "label": "两侧组数", "help": "收盘上下各列出的组数。", "unit": "组"}
+    ]},
+    {"id": "playbook", "title": "场景要点", "icon": "rectangle.split.3x1", "section": "playbook", "lesson": "playbook", "fields": [
+      {"key": "template_min", "label": "建仓 / 加仓模板下限", "unit": "/8"},
+      {"key": "risk_max_pct", "label": "距下方支撑上限", "kind": "float", "help": "建仓：收盘距下方最近支撑不超过此值。", "unit": "%"},
+      {"key": "extended_pct", "label": "距 SMA50 上限", "kind": "float", "help": "加仓：收盘高出 SMA50 不超过此值。", "unit": "%"},
+      {"key": "template_weak", "label": "风控模板警示线", "help": "趋势模板低于此条数记一条警示。", "unit": "/8"},
+      {"key": "warn_many", "label": "多项警示条数", "help": "警示数达到此值时改用负面色。", "unit": "项"}
+    ]}
+  ]},
+  {"group": "界面", "blocks": [
+    {"id": "ui", "title": "界面与配色", "icon": "paintpalette", "section": "ui", "fields": [
+      {"key": "theme", "label": "外观", "kind": "choice", "options": [{"value": "light", "label": "浅色"}, {"value": "dark", "label": "深色"}]},
+      {"key": "red_up", "label": "涨跌配色", "kind": "choice", "options": [{"value": false, "label": "绿涨红跌"}, {"value": true, "label": "红涨绿跌"}]},
+      {"key": "min_bars", "label": "图表最少K线", "help": "缩放时至少显示的K线数。", "unit": "根"},
+      {"key": "icon_style", "label": "图标样式", "kind": "choice", "help": "重新构建应用后生效。", "options": [{"value": "paper", "label": "纸本"}, {"value": "night", "label": "夜光"}, {"value": "teal", "label": "深青"}, {"value": "single", "label": "单周期"}, {"value": "ribbon", "label": "谐波丝带（旧）"}]},
+      {"key": "up_color", "label": "上涨色", "kind": "color"},
+      {"key": "down_color", "label": "下跌色", "kind": "color"},
+      {"key": "accent", "label": "主色", "kind": "color"},
+      {"key": "control", "label": "控件强调色", "kind": "color"},
+      {"key": "action", "label": "按钮色", "kind": "color"},
+      {"key": "replay", "label": "回放色", "kind": "color"},
+      {"key": "background", "label": "工作区底色", "kind": "color"},
+      {"key": "sidebar", "label": "侧栏底色", "kind": "color"},
+      {"key": "ink", "label": "文字色", "kind": "color"},
+      {"key": "positive", "label": "正面色", "kind": "color"},
+      {"key": "neutral", "label": "中性色", "kind": "color"},
+      {"key": "caution", "label": "警示色", "kind": "color"},
+      {"key": "negative", "label": "负面色", "kind": "color"}
+    ]},
+    {"id": "method_colors", "title": "方法配色", "icon": "swatchpalette", "section": "ui.method_colors", "fields": [
+      {"key": "summary", "label": "综合摘要", "kind": "color"},
+      {"key": "stage", "label": "阶段与相对强度", "kind": "color"},
+      {"key": "trend_template", "label": "趋势模板", "kind": "color"},
+      {"key": "avwap", "label": "锚定 VWAP", "kind": "color"},
+      {"key": "volume_profile", "label": "成交量分布", "kind": "color"},
+      {"key": "chan_d", "label": "缠论 · 日线", "kind": "color"},
+      {"key": "chan_w", "label": "缠论 · 周线", "kind": "color"},
+      {"key": "levels", "label": "关键价位梯", "kind": "color"},
+      {"key": "environment", "label": "基准环境", "kind": "color"},
+      {"key": "entry", "label": "场景 · 建仓", "kind": "color", "section": "ui.scenario_colors"},
+      {"key": "add", "label": "场景 · 加仓", "kind": "color", "section": "ui.scenario_colors"},
+      {"key": "reduce", "label": "场景 · 风控", "kind": "color", "section": "ui.scenario_colors"},
+      {"key": "pass", "label": "条件成立", "kind": "color", "section": "ui.scenario_colors"},
+      {"key": "fail", "label": "条件不成立", "kind": "color", "section": "ui.scenario_colors"},
+      {"key": "warn", "label": "警示", "kind": "color", "section": "ui.scenario_colors"}
+    ]}
+  ]}
+]

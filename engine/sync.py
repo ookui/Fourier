@@ -8,7 +8,7 @@ def sources(cfg, inst, requested):
     srcs = [requested] if requested else cfg["sources"][inst["market"]]
     out = []
     for s in srcs:
-        if s != "wind":
+        if s not in ("wind", "windpy"):
             out.append(s)
             continue
         mode = cfg["sources"]["wind"]["mode"]

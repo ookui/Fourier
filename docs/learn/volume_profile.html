@@ -5,59 +5,157 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>成交量分布</title>
 <link rel="stylesheet" href="common.css">
+<style>
+.anat-g{cursor:pointer}
+.terms{display:grid;gap:8px;font-size:13.5px}
+.terms b{display:block;font-size:12.5px;color:var(--mute);font-weight:600}
+.like{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13.5px}
+.lvl{display:inline-block;font-size:12px;font-weight:600;padding:0 7px;border-radius:9px;color:#fff;white-space:nowrap}
+</style>
 </head>
 <body>
 <div class="page">
 <div class="crumb"></div>
-<h1>成交量分布：把一段时间的成交量按价格横着堆起来</h1>
-<p class="lead">普通的成交量柱回答“哪一天成交多”，成交量分布回答“哪个价位成交多”。成交越密集的价位，换手的筹码越多，价格再回到这里时越容易停下来。Fourier 用它给出 POC、价值区上下沿和高量节点，这些价位都进入关键价位梯。</p>
+<h1>成交量分布：市场在哪些价位达成了交易</h1>
+<p class="lead">普通成交量柱按日期排列，回答“哪一天成交多”；成交量分布把同一段时间的成交量按价格横向堆叠，回答“在哪个价位成交多”。成交密集的价位，买卖双方都愿意大量交易，可以视为这段时间市场接受的价值；成交稀少的价位，价格一到就被推走，属于市场拒绝的价格。由此可以回答三个问题：公允价值区间在哪里；当前价格是在这一区间内轮动，还是已经离开它去寻找新的价值；离开之后，下一个可能停下来的价位在哪里。AVWAP 给出事件以来成交价的均值，成交量分布给出完整的分布，两者互补。Fourier 输出的 POC、价值区上下沿和高量节点都进入关键价位梯。</p>
+
+<section>
+<h2>先看一张分布的结构</h2>
+<p>下图是一张简化的分布：纵轴为价格，横柱越长，表示在该价位成交越多。可以拿二手房小区作类比：把一个小区过去一年的每笔成交按价格登记，柱子的长度就是在这个价位成交的套数。点击名词或图中的标注，右侧给出定义、成因和用法。</p>
+<div class="grid">
+<div class="card"><div class="ctl" id="anBtns" style="margin-top:0"></div><div class="fig tall"><svg id="anat" role="img" aria-label="成交量分布的结构"></svg></div></div>
+<div class="card rd" id="anRd"></div>
+</div>
+</section>
+
+<section>
+<h2>把分布翻过来看：一张地形图</h2>
+<p>把横柱的长度换成地势的深度：某个价位成交越多，地势越低。价格像一颗球，容易停在低洼处（高量节点），很难停在山脊上（低量节点）。冲击较小时，球滚回原来的谷底；冲击足够大，球越过山脊，几乎不停留，直接落入下一个谷底。这个类比对应平衡、突破和下一个目标价位三者的关系；现实中的冲击来自财报、政策和资金流向，力度事先无法量化。</p>
+<div class="grid">
+<div class="card"><div class="fig"><svg id="terr" role="img" aria-label="把成交量分布翻转成地形"></svg></div>
+<div class="ctl"><button id="tUpS" type="button">向上小幅冲击</button><button id="tUpL" type="button">向上大幅冲击</button><button id="tDn" type="button">向下冲击</button><button id="tReset" type="button">放回 POC</button></div>
+<div class="ctl"><span class="small mute">把球放在</span><input id="tDrop" type="range" min="90.6" max="117.4" step="0.1" aria-label="放球价位"><span class="small" id="tDropO" style="min-width:40px"></span></div></div>
+<div class="card rd" id="tRd"></div>
+</div>
+<p class="small mute" style="margin-top:8px">地形与上一张图使用同一份分布。窗口最高价以上、最低价以下没有成交记录，地形在边界处中断。价格进入这些区域后没有历史成交可以参照，价值由新的成交重新确定，创新高的成长股和破位后的股票都属于这种情况。</p>
+</section>
 
 <section>
 <h2>看分布是怎么一天天堆出来的</h2>
 <div class="grid">
 <div class="card"><div class="fig tall"><svg id="main" role="img" aria-label="K线与右侧分价成交量"></svg></div>
 <div class="ctl"><button id="play" type="button">▶ 逐日堆叠</button><span class="seg" id="win"></span><span class="small mute">窗口终点</span><input id="end" type="range" aria-label="选择窗口终点"></div>
-<div class="legend"><span><i style="background:var(--page)"></i>价值区内</span><span><i style="background:var(--cau)"></i>POC</span><span><i style="background:var(--s1)"></i>价值区外</span><span>● 高量节点 HVN　○ 低量节点 LVN</span></div></div>
+<div class="legend"><span><i style="background:var(--page)"></i>价值区内</span><span><i style="background:var(--cau)"></i>POC</span><span><i style="background:var(--s1)"></i>价值区外</span><span><i style="background:none;height:0;border-top:2px dashed var(--m-avwap)"></i>同窗口 VWAP</span><span>● 高量节点 HVN　○ 低量节点 LVN</span></div></div>
 <div class="card rd" id="rd"></div>
 </div>
-<p class="sample">示意数据：同一只合成股票。计算口径与 engine/analysis.py 的 profile() 相同。资产页默认窗口 <span class="pv" data-k="window"></span> 日，参数沙盒可切换 63、126、252 日或从已有锚点开始。</p>
+<p class="sample">示意数据：同一只合成股票，经历底部、上涨、见顶、下跌四个阶段。计算口径与 engine/analysis.py 的 profile() 相同。资产页默认窗口 <span class="pv" data-k="window"></span> 日，参数沙盒可切换 63、126、252 日或从已有锚点开始。</p>
 </section>
 
 <section>
-<h2>只有日线时，一根K线的成交量怎么分到各个价位</h2>
+<h2>怎么算（一）：只有日线时，一根K线的成交量怎么分到各个价位</h2>
 <div class="two">
 <div>
-<p>日线只记录全天的最高、最低价和成交量，看不到逐笔成交价格。引擎假设成交在最高到最低之间均匀分布：先把整个窗口的最低到最高价等分成 <span class="pv" data-k="bins"></span> 档，再按这根K线与每一档重叠的价格宽度，按比例分摊当天的前复权成交量。最高等于最低时，全部计入所在的一档。</p>
-<p>这个假设在单日波动不大时足够准确。遇到长上影或长下影，真实成交多集中在实体附近，分配会高估影线位置的成交量。</p>
+<p>日线只记录全天的最高价、最低价和成交量，看不到逐笔成交价格。引擎假设成交在最高价到最低价之间均匀分布：先把整个窗口的最低价到最高价等分成 <span class="pv" data-k="bins"></span> 档，再按这根K线与每一档重叠的价格宽度，按比例分摊当天的前复权成交量。最高价等于最低价时，全部计入所在的一档。</p>
+<p>单日振幅不大时，这个假设足够准确。遇到长上影或长下影，真实成交多集中在实体附近，分配会高估影线位置的成交量。</p>
 </div>
 <div class="card"><div class="fig short"><svg id="alloc" role="img" aria-label="单根K线成交量的分配"></svg></div></div>
 </div>
 </section>
 
 <section>
-<h2>价值区：从 POC 出发，每次向成交量较大的一侧扩一档</h2>
+<h2>怎么算（二）：价值区从 POC 出发，每次向成交量较大的一侧扩一档</h2>
 <div class="grid">
 <div class="card"><div class="fig"><svg id="va" role="img" aria-label="价值区扩展过程"></svg></div>
 <div class="ctl"><button id="vaStep" type="button">下一步</button><button id="vaAuto" type="button">自动</button><button id="vaReset" type="button">重来</button></div></div>
 <div class="card rd" id="vaRd"></div>
 </div>
-<p class="small mute" style="margin-top:8px">为了看清每一步，这张图只分 12 档。规则与引擎相同：比较当前区间上方一档和下方一档的成交量，上方严格更大就向上扩，否则向下扩；累计达到 <span class="pv" data-k="value_area"></span> 时停止。所以价值区并不以 POC 为中心对称。</p>
+<p class="small mute" style="margin-top:8px">为便于逐步观察，这张图只分 12 档。规则与引擎相同：比较当前区间上方一档和下方一档的成交量，上方严格更大就向上扩，否则向下扩；累计达到 <span class="pv" data-k="value_area"></span> 时停止。因此价值区不一定以 POC 为中心对称。70% 沿用 Market Profile 的惯例，取自正态分布 ±1 个标准差约含 68% 样本这一性质。</p>
 </section>
 
 <section>
-<h2>读图要点</h2>
-<div class="two">
+<h2>分析意义：被接受的价格与被拒绝的价格</h2>
+<p>从拍卖的角度看价格：上涨是为了找到愿意卖出的人，下跌是为了找到愿意买入的人。价格到达某一区域后，如果买卖双方都愿意在这里大量成交，价格会在附近来回，成交量随之堆积；如果反向订单迅速占优，价格很快离开，留下的成交很少。成交量分布记录的是市场在每个价位停留了多久、换手了多少：高量区是被接受的价值，低量区是被拒绝的价格。</p>
+<p>过去的成交位置之所以影响以后的走势，有三个机制：</p>
+<div class="three">
+<div class="card"><h3>参照价格</h3><p class="small">在高量区买入的人最多。价格回到这里时，被套者回本卖出，持有者加仓，踏空者趁机买入，这些订单都以该区域为参照。双向订单集中，价格走势放缓、反复。行为金融中的处置效应和锚定效应支持这一机制。</p></div>
+<div class="card"><h3>平衡与失衡交替</h3><p class="small">市场多数时间在价值区内轮动，即平衡；少数时间离开价值区，较快移动到新的价位后重新形成平衡，即失衡。分布标出当前平衡区的边界，先判断市场处于哪种状态，再决定采用区间思路还是趋势思路。</p></div>
+<div class="card"><h3>稀薄区缺少防守</h3><p class="small">低量区很少有人建仓，价格再次进入时，以这里为成本参照的订单很少，阻力小、移动快，直到进入下一个高量区。因此低量区常被称为价格的“通道”，高量区则是“停靠站”。</p></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table><thead><tr><th>判断</th><th>可信度</th><th>说明</th></tr></thead><tbody>
+<tr><td>分布反映窗口内成交集中在哪些价位</td><td><span class="lvl" style="background:var(--pos)">大概率成立</span></td><td>日线计算假设成交在最高价与最低价之间均匀分布，单日振幅越大，误差越大。</td></tr>
+<tr><td>趋势中价值区逐段迁移，平衡中价值区相互重叠</td><td><span class="lvl" style="background:var(--pos)">大概率成立</span></td><td>由定义决定：价格持续停留在更高价位，成交自然在更高价位堆积。它是趋势的确认信号，确认滞后于趋势的起点。</td></tr>
+<tr><td>价格回到 HVN 时放慢，经过 LVN 时加速</td><td><span class="lvl" style="background:var(--cau)">有依据的推测</span></td><td>机制清楚，交易者普遍使用，效果有一部分来自自我实现；公开的严格统计检验较少。</td></tr>
+<tr><td>突破价值区后回踩 VAH 守住再入场，优于在区间中部买入</td><td><span class="lvl" style="background:var(--cau)">有依据的推测</span></td><td>符合“被接受”的逻辑，止损位置也更清楚；效果随标的和市场阶段变化。</td></tr>
+<tr><td>某个 HVN 能承接多大的跌幅</td><td><span class="lvl" style="background:var(--neu)">不确定</span></td><td>分布只给出位置，不给出力度，力度取决于当时的资金和信息。</td></tr>
+<tr><td>日内“80% 规则”在日线上是否成立</td><td><span class="lvl" style="background:var(--neu)">不确定</span></td><td>见下文剧本三。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>分布的形态：成交堆在哪里，说明发生过什么</h2>
+<p>同样覆盖 70% 的成交量，不同走势下价值区的宽窄、POC 的位置和峰的数量差别很大。下面五种形态各由一段模拟走势生成，左侧是走势，右侧是由这段走势算出的分布，算法与主图相同。</p>
+<div class="grid">
+<div class="card"><div class="ctl" style="margin-top:0"><span class="seg" id="shSeg"></span></div><div class="fig"><svg id="shape" role="img" aria-label="不同形态的成交量分布"></svg></div></div>
+<div class="card rd" id="shRd"></div>
+</div>
+<p class="sample">模拟数据：每种形态使用固定随机种子。形态的名称来自分布的轮廓，D 型像字母 D，P 型上厚下细，b 型下厚上细。</p>
+</section>
+
+<section>
+<h2>价值区的四种剧本：离开之后有没有被接受</h2>
+<p>判断价格与价值区的关系，关键在于离开价值区之后，新的价格有没有被接受。接受的标志是：收盘连续停留在价值区外，回踩时不再收回区内，新的成交在区外堆积出新的高量区。下面四段模拟走势从同一段平衡开始：前 60 日形成价值区（灰色横柱），之后 40 日按不同剧本演变，新增成交以彩色横柱叠加在右侧。拖动滑块或播放，观察新的分布在哪里形成。</p>
+<div class="grid">
+<div class="card"><div class="ctl" style="margin-top:0"><span class="seg" id="scSeg"></span></div><div class="fig tall"><svg id="scen" role="img" aria-label="价值区之后的四种走势"></svg></div>
+<div class="ctl"><button id="scPlay" type="button">▶ 播放</button><span class="small mute">之后的交易日</span><input id="scDay" type="range" min="0" max="40" value="40" aria-label="之后的交易日"><span class="small" id="scDayO" style="min-width:40px">40 日</span></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>前 60 日的分布</span><span><i style="background:var(--page)"></i>之后新增的分布</span><span><i style="background:var(--page);opacity:.25;height:8px"></i>原价值区</span><span><i style="background:var(--cau)"></i>原 POC</span></div></div>
+<div class="card rd" id="scRd"></div>
+</div>
+<p class="sample">模拟数据：四个剧本共用同一段 60 日平衡走势。右侧判断按页面内的简化规则逐日计算：收盘在原价值区外（超出边界 0.3% 以上）连续两日以上视为离开，新增成交满 10 日后比较新旧价值区的重叠程度。引擎目前只报告收盘在价值区的哪一侧，不输出这一判断。</p>
+</section>
+
+<section>
+<h2>价值迁移：把一段段价值区连起来看趋势</h2>
+<p>把一段长走势切成若干段，每段单独计算价值区，再按时间排开，就能看到价值的移动路径。价值区逐段上移且不重叠，说明市场在不断接受更高的价格；相互重叠，说明市场在平衡；逐段下移，说明更低的价格被接受。这与阶段分析的四个阶段对应：阶段 1 价值区重叠，阶段 2 逐段上移，阶段 3 在高位重叠，阶段 4 逐段下移。点击图中的方框查看该段数据。</p>
+<div class="grid">
+<div class="card"><div class="ctl" style="margin-top:0"><span class="small mute">每段长度</span><span class="seg" id="mgSeg"></span></div><div class="fig tall"><svg id="mig" role="img" aria-label="逐段价值区的迁移"></svg></div>
+<div class="legend"><span><i style="background:var(--up)"></i>上移：POC 高于上一段 VAH</span><span><i style="background:var(--s1)"></i>重叠：POC 仍在上一段价值区内</span><span><i style="background:var(--dn)"></i>下移：POC 低于上一段 VAL</span><span>实线框为与上一段完全不重叠</span></div></div>
+<div class="card rd" id="mgRd"></div>
+</div>
+<p class="sample">示意数据：与主图同一只合成股票。分段从最后一个交易日向前切分，最早不足一段的部分不计；每段使用 30 档单独计算价值区。</p>
+</section>
+
+<section>
+<h2>在投资中怎么用</h2>
+<p>对持有周期以季度、年度计的成长股投资者，成交量分布的价值主要在三处：判断一段上涨是否得到确认（价值是否跟随价格上移）；为建仓、加仓找到有结构依据的价位，并据此确定止损的位置；估计上方第一段空间和下方风险，计算盈亏比。</p>
+<div class="scroll"><table><thead><tr><th>环节</th><th>读法</th><th>Fourier 中的对应</th></tr></thead><tbody>
+<tr><td>建仓</td><td>长期底部（阶段 1）形成宽而相互重叠的价值区。收盘站上底部价值区的 VAH 并连续停留，回踩时没有跌回区内，即可入场。止损参照 VAH 下方最近的 LVN 或 POC，入场价到止损的距离即单笔风险。</td><td>价位梯中的 VAH；阶段页的“放量突破”事件。</td></tr>
+<tr><td>加仓</td><td>主升段价值区逐段上移。回踩最近一段价值区的 POC、VAL，或突破前的旧 VAH 并守住时加仓。252 日窗口的 POC 在主升段常远低于现价，此时改用 63 日窗口或从最近财报反应日锚定统计。</td><td>参数沙盒切换窗口或锚点；价位梯中“下方最近支撑”。</td></tr>
+<tr><td>风控</td><td>突破后收盘重新回到原价值区并停留两到三日，视为突破失败。跌破 VAL 且下方是 LVN 时，价格可能较快到达下一个 HVN，应在 LVN 被穿越前处理仓位。</td><td>结论行显示“价值区上方 / 内部 / 下方”。</td></tr>
+<tr><td>空间与盈亏比</td><td>上方最近的 HVN 是第一压力区，前期换手密集，回本卖盘集中。入场价到下方 LVN 的距离为风险，到上方 HVN 的距离为第一段空间，两者之比即盈亏比。上方没有 HVN（价格位于窗口最高区域）时，没有成交意义上的压力参照。</td><td>价位梯中的“突破参照”和上方价位。</td></tr>
+<tr><td>事件之后</td><td>从财报反应日锚定统计。新价值区在跳空方向上建立并持续，说明重估被接受；跳空后成交又回到财报前的价值区，说明重估被退回。与最近财报 AVWAP 的结论方向一致时，可信度更高。</td><td>参数沙盒中“从锚点开始”。</td></tr>
+</tbody></table></div>
+<div class="two" style="margin-top:16px">
 <ul class="pts">
-<li><b>POC</b>：成交量最大一档的中心价。一段时间里市场认可度最高的价格，常像磁铁一样把价格拉回来。</li>
-<li><b>VAH / VAL</b>：价值区上沿和下沿。收盘在 VAH 上方，说明市场开始接受更高的价格；跌回价值区，上涨失去确认；跌破 VAL，往往要到下一个高量节点才有支撑。</li>
-<li><b>高量节点 HVN</b>：局部成交量的峰。价格经过这里会放慢、整理，前 <span class="pv" data-k="nodes"></span> 个进入关键价位梯。</li>
-<li><b>低量节点 LVN</b>：局部成交量的谷。筹码稀薄，价格穿过往往很快。突破一个高量区后，上方若是低量区，走势通常更顺。</li>
+<li><b>与 AVWAP 互相校验。</b>同一窗口的 VWAP 是分布的成交加权均值，POC 是众数。单峰且对称时两者接近；相差较大时，说明分布偏斜或有多个峰，VWAP 可能落在成交稀少的价位，此时 POC 和 HVN 的参照意义更强。主图读数区同时列出两者。</li>
+<li><b>与关键价位梯汇合。</b>POC、VAH、HVN 与 AVWAP、均线落在 1% 以内时，价位梯会把它们合并成一个价位区。几种方法指向同一价位，说明不同时期、不同口径的成交都集中在这里，参照价值更高。</li>
 </ul>
+<ul class="pts">
+<li><b>止损放在 LVN 外侧。</b>HVN 内部是价格来回换手的区域，止损放在中间容易被正常波动触发；LVN 是两个平衡区的分界，价格穿过它，说明已离开原来的平衡区。</li>
+<li><b>成长股的价值区迁移快。</b>主升段每过一个季度，价值区可能整体上移 20% 以上，一年前的 POC 对当前决策的参考价值很低。新高之后没有上方成交可以参照，压力判断改看 AVWAP 与整数关口。</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2>窗口与锚点，以及与“筹码分布”的区别</h2>
+<div class="two">
 <div>
 <h3>窗口长度改变结论</h3>
-<p class="small">窗口越短，分布越反映近期的换手；窗口越长，越能看到大级别的筹码堆积。上图切换 63、126、252 日，POC 可能落在完全不同的位置。在资产页“参数”里还可以从某个锚点开始统计，例如从最近财报反应日起，看财报后的换手集中在哪里。</p>
+<p class="small">窗口越短，分布越反映近期的换手；窗口越长，越能看到大级别的成交堆积。主图在 63、126、252 日之间切换，POC 可能落在完全不同的位置。在资产页“参数”里还可以从某个锚点开始统计，例如从最近财报反应日起，看财报后的换手集中在哪里。判断长期结构用 252 日，判断当前这段趋势用 63 日或锚定，两者结论不一致时，以与决策周期一致的窗口为准。</p>
+</div>
+<div>
 <h3>与 A 股软件“筹码分布”的区别</h3>
-<p class="small">筹码分布会按换手率让旧的成交逐渐衰减，试图估计当前还剩多少持仓、成本在哪里。成交量分布只统计窗口内的成交，不做衰减。前者回答“现在谁拿着”，后者回答“在哪里换过手”，两者对应不同的问题。</p>
+<p class="small">筹码分布（CYQ）按换手率让旧的成交逐渐衰减，试图估计当前还剩多少持仓、成本在哪里。成交量分布只统计窗口内的成交，不做衰减。前者回答“现在谁拿着”，依赖衰减假设；后者回答“在哪里换过手”，可以由行情精确算出。两者的取舍在 <a href="fourier://avwap">锚定 VWAP</a> 一篇的末尾有完整比较。</p>
 </div>
 </div>
 </section>
@@ -66,7 +164,7 @@
 <h2>在 Fourier 里怎么读</h2>
 <div class="scroll"><table><thead><tr><th>位置</th><th>显示内容</th></tr></thead><tbody>
 <tr><td>结论</td><td>“价值区上方 / 内部 / 下方”，以及“N 个交易日中，主要成交区间 VAL–VAH”。</td></tr>
-<tr><td>指标</td><td>POC、VAH、VAL，HVN1–3、LVN1–3 的价格。</td></tr>
+<tr><td>指标</td><td>POC、VAH、VAL，HVN1–3、LVN1–3 的价格。LVN 按成交量从低到高排序，窗口最高或最低的一档成交天然稀少，常排在前列；夹在两个高量区之间的低量节点更值得关注。</td></tr>
 <tr><td>规则核对</td><td>“收盘处于价值区”。</td></tr>
 <tr><td>图层</td><td>分价成交量（右侧横柱），价值区矩形，POC、VAH、VAL 三条水平线。</td></tr>
 <tr><td>关键价位梯</td><td>POC、VAH、VAL 和前 <span class="pv" data-k="nodes"></span> 个 HVN 进入价位梯。它们常和均线、AVWAP 汇合成同一价位区。</td></tr>
@@ -82,10 +180,12 @@
 <section>
 <h2>局限</h2>
 <ol class="pts">
-<li>均匀分配是近似。日内成交集中在开盘和收盘附近，单日波动越大，误差越大。</li>
-<li>港股小盘股、停牌复牌前后，成交稀薄或集中在少数几天，分布会被个别日子主导。</li>
+<li>均匀分配是近似。日内成交集中在开盘和收盘附近，单日振幅越大，误差越大。</li>
+<li>分布描述过去的成交位置，不预测价格会去哪里。它的用处在于给出参照价位，结论取决于价格到达这些价位时的表现：是否放量，是否收回，新的成交堆在哪里。</li>
+<li>港股小盘股、停牌复牌前后，成交稀薄或集中在少数几天，分布会被个别交易日主导。</li>
 <li>指数的“成交量”是成分股成交的汇总，对指数做成交量分布只能看大致的密集区。</li>
 <li>分档数会影响 POC 和节点的位置。档太细，相邻节点挨得很近，进入价位梯后多半被 1% 的合并距离并到一起；档太粗，POC 的价位精度下降。</li>
+<li>窗口内若包含一段快速单边行情，分布呈细长形，POC 和价值区的意义较弱，应缩短窗口或改用锚定起点。</li>
 </ol>
 </section>
 <div class="next" id="next"></div>
@@ -93,12 +193,181 @@
 <script src="common.js"></script>
 <script>
 {
-const {P, $, f2, pct, sc, yax, candles, canvas} = FX;
+const {P, $, f2, pct, sc, yax, candles, canvas, ticks} = FX;
 FX.theme('volume_profile'); FX.chrome('volume_profile');
 const p = P.profile, X = FX.data(), s = X.s, n = s.length;
 document.querySelectorAll('.pv').forEach(e => e.textContent = p[e.dataset.k]);
+
+// ---------- 通用：从成交量数组得到 POC、价值区、节点（口径同 FX.profile） ----------
+function core(v, edges, opt = {}) {
+  const m = v.length, va = opt.value_area || p.value_area, k = opt.nodes || p.nodes;
+  const tot = v.reduce((x, y) => x + y, 0);
+  let poc = 0; v.forEach((x, i) => { if (x > v[poc]) poc = i; });
+  let a = poc, b = poc, acc = v[poc]; const steps = [[a, b, acc / tot]];
+  while (acc < tot * va && (a || b < m - 1)) { if (b < m - 1 && (!a || v[b + 1] > v[a - 1])) { b++; acc += v[b]; } else { a--; acc += v[a]; } steps.push([a, b, acc / tot]); }
+  const ctr = i => (edges[i] + edges[i + 1]) / 2;
+  const nodes = hi => { const c = []; for (let i = 0; i < m; i++) { const L = i === 0 || (hi ? v[i] >= v[i - 1] : v[i] <= v[i - 1]); const R = i === m - 1 || (hi ? v[i] > v[i + 1] : v[i] < v[i + 1]); if (L && R) c.push(i); } c.sort((x, z) => hi ? v[z] - v[x] : v[x] - v[z]); return c.slice(0, k); };
+  return {v, edges, tot, poc, a, b, steps, ctr, pocP: ctr(poc), val: edges[a], vah: edges[b + 1], hvnI: nodes(true), lvnI: nodes(false)};
+}
+function vp(bars, bins, lo, hi) {
+  if (lo == null) lo = Math.min(...bars.map(k => k.l));
+  if (hi == null) hi = Math.max(...bars.map(k => k.h));
+  const edges = Array.from({length: bins + 1}, (_, i) => lo + (hi - lo) * i / bins), v = new Array(bins).fill(0);
+  for (const k of bars) {
+    if (k.h === k.l) { let j = Math.floor((k.h - lo) / (hi - lo) * bins); v[Math.max(0, Math.min(bins - 1, j))] += k.v; continue; }
+    for (let j = 0; j < bins; j++) v[j] += Math.max(0, Math.min(k.h, edges[j + 1]) - Math.max(k.l, edges[j])) / (k.h - k.l) * k.v;
+  }
+  return core(v, edges);
+}
+// 模拟走势：plan 每段 [天数, 起点目标, 终点目标, 回归力度, 量能倍数]
+function walk(seed, start, plan, sd = 0.011) {
+  const r = FX.rng(seed), out = []; let c = start;
+  for (const [d, a, b, k = 0.15, vm = 1] of plan) for (let i = 0; i < d; i++) {
+    const T = a + (b - a) * (i + 1) / d, o = c * Math.exp(0.003 * r.n()), nc = o * Math.exp(k * Math.log(T / o) + sd * r.n());
+    const h = Math.max(o, nc) * Math.exp(Math.abs(r.n()) * 0.005), l = Math.min(o, nc) * Math.exp(-Math.abs(r.n()) * 0.005);
+    out.push({o, h, l, c: nc, v: 1e6 * vm * Math.exp(0.25 * r.n())}); c = nc;
+  }
+  return out;
+}
+const overlap = (A, B) => Math.max(0, Math.min(A.vah, B.vah) - Math.max(A.val, B.val)) / Math.min(A.vah - A.val, B.vah - B.val);
+
+// ---------- 1. 解剖图 ----------
+const AL = 90, AH = 118, AN = (() => { const v = []; for (let i = 0; i < 28; i++) v.push(0.05 + Math.exp(-(((i - 9) / 3) ** 2) / 2) + 0.6 * Math.exp(-(((i - 21) / 1.6) ** 2) / 2)); return core(v, Array.from({length: 29}, (_, i) => AL + i)); })();
+AN.h2 = 21; { let j = 9; for (let i = 9; i <= 21; i++) if (AN.v[i] < AN.v[j]) j = i; AN.lv = j; }
+const TERMS = {
+  poc: {t: 'POC · 控制点', what: '成交量最大一档的中心价，即分布的众数（Point of Control）。', why: '价格在这里停留最久、换手最多，买卖双方对这个价格的分歧最小。', use: '平衡阶段的中轴。价格偏离后重新回到价值区时，常向 POC 附近靠拢。POC 在价值区中偏上还是偏下，显示成交重心偏向哪一侧。', like: '小区成交套数最多的价格，例如 500 万。'},
+  va: {t: '价值区 VA', what: '从 POC 出发、覆盖 70% 成交量的连续价格区间（Value Area）。', why: '大部分交易在这里完成，代表这段时间市场认可的价格范围。', use: '判断市场状态的基准。收盘在区内，市场处于平衡；收盘在区外并持续，市场在寻找新的价值。', like: '七成成交落在 480–520 万，这是该小区被市场认可的价格区间。'},
+  vah: {t: 'VAH · 价值区上沿', what: '价值区的上边界（Value Area High）。', why: '价格高于这里后成交明显减少：更高的价格吸引的买方不足，或卖方在此集中卖出，价格被推回。', use: '平衡阶段的上方参照。向上突破并在其上方站稳后，VAH 转为下方第一个回踩参照。', like: '挂到 520 万以上的房子，成交明显放慢。'},
+  val: {t: 'VAL · 价值区下沿', what: '价值区的下边界（Value Area Low）。', why: '价格低于这里后成交同样减少：低价吸引来足够多的买方，价格很快被推回。', use: '平衡阶段的下方参照。跌破后若在其下方持续成交，说明市场开始接受更低的价格，下方看下一个高量节点。', like: '低于 480 万的挂牌很快被买走，成交套数反而不多。'},
+  hvn: {t: 'HVN · 高量节点', what: '分布中的局部峰（High Volume Node）。一张分布可以有多个峰，POC 是最高的一个。', why: '每个峰对应一段平衡期。价格曾在此来回换手，大量参与者以这里为参照价。', use: '价格回到这里时往往放慢、反复，可作为支撑或压力区。价值区以外的 HVN，是突破或跌破之后的第一个目标区。', like: '上一轮高位时，小区在 560 万附近也集中成交过一批，那是另一个曾被接受的价格。'},
+  lvn: {t: 'LVN · 低量节点', what: '分布中的局部谷（Low Volume Node），夹在两个高量区之间时最有意义。', why: '价格当时快速经过，几乎没有人在这里建仓，也就很少有人在这里防守。', use: '价格再到这里，通常也较快穿过；它是两个平衡区的分界线。止损放在 LVN 外侧，比放在 HVN 中间更不容易被正常波动触发。', like: '530–545 万之间几乎没有成交：价格要么停在 500 一带，要么到了 560 一带，中间只是过渡。'},
+};
+let anSel = 'all';
+$('anBtns').innerHTML = [['all', '全部'], ['poc', 'POC'], ['va', '价值区'], ['vah', 'VAH'], ['val', 'VAL'], ['hvn', 'HVN'], ['lvn', 'LVN']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
+const anMark = () => $('anBtns').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === anSel));
+const anSet = k => { anSel = k; anMark(); anat(); anRead(); };
+$('anBtns').onclick = e => { const b = e.target.closest('button'); if (b) anSet(b.dataset.k); };
+const anat = canvas('anat', (W, H) => {
+  const A = AN, y = sc(AL, AH, H - 12, 12), x0 = Math.max(W * 0.46, 250), x1 = W - 48, vm = Math.max(...A.v), bx = v => x0 + v / vm * (x1 - x0), bh = y(AL) - y(AL + 1);
+  const inVA = i => i >= A.a && i <= A.b, hv = i => i === A.poc || i === A.h2;
+  const op = i => ({all: inVA(i) ? .85 : .45, poc: i === A.poc ? 1 : .15, va: inVA(i) ? .85 : .12, vah: i === A.b || i === A.b + 1 ? .95 : .18, val: i === A.a || i === A.a - 1 ? .95 : .18, hvn: hv(i) ? 1 : .18, lvn: i === A.lv ? 1 : .18})[anSel];
+  let o = ticks(AL, AH, 6).map(t => `<line x1="${x0 - 18}" x2="${x1}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${x1 + 6}" y="${y(t) + 4}">${t}</text>`).join('');
+  const vaOn = anSel === 'all' || anSel === 'va';
+  o += `<rect x="${x0 - 18}" y="${y(A.vah)}" width="${x1 - x0 + 18}" height="${y(A.val) - y(A.vah)}" fill="var(--page)" opacity="${vaOn ? .12 : .04}"/>`;
+  A.v.forEach((v, i) => o += `<rect x="${x0}" y="${y(A.edges[i + 1]) + 1}" width="${bx(v) - x0}" height="${bh - 2}" rx="1.5" fill="${i === A.poc ? 'var(--cau)' : inVA(i) ? 'var(--page)' : 'var(--s1)'}" opacity="${op(i)}"${anSel === 'lvn' && i === A.lv ? ' stroke="var(--ink)" stroke-width="1.5"' : ''}/>`);
+  const hl = k => anSel === 'all' || anSel === k;
+  o += `<line x1="${x0 - 18}" x2="${x1}" y1="${y(A.pocP)}" y2="${y(A.pocP)}" stroke="var(--cau)" stroke-width="${hl('poc') ? 2 : 1}" opacity="${hl('poc') ? 1 : .35}"/>`;
+  for (const [k, v] of [['vah', A.vah], ['val', A.val]]) o += `<line x1="${x0 - 18}" x2="${x1}" y1="${y(v)}" y2="${y(v)}" stroke="var(--page)" stroke-width="${hl(k) ? 2 : 1}" stroke-dasharray="5 4" opacity="${hl(k) ? 1 : .35}"/>`;
+  // 价值区括号
+  const bxk = x0 - 26;
+  o += `<g class="anat-g" data-k="va" opacity="${hl('va') ? 1 : .35}"><path d="M${bxk + 6} ${y(A.vah)} H${bxk} V${y(A.val)} H${bxk + 6}" fill="none" stroke="var(--page)" stroke-width="2"/></g>`;
+  // 左侧标注
+  const L = [
+    {k: 'hvn', p: A.ctr(A.h2), tx: bx(A.v[A.h2]), t: 'HVN', d: '高量节点：另一个峰'},
+    {k: 'lvn', p: A.ctr(A.lv), tx: bx(A.v[A.lv]) + 4, t: 'LVN', d: '低量节点：两峰之间的谷'},
+    {k: 'vah', p: A.vah, tx: x0 - 18, t: 'VAH', d: '价值区上沿'},
+    {k: 'va', p: (A.pocP + A.val) / 2, tx: bxk, t: '价值区 VA', d: '70% 的成交在这里'},
+    {k: 'poc', p: A.pocP, tx: bx(A.v[A.poc]), t: 'POC', d: '成交最多的价位'},
+    {k: 'val', p: A.val, tx: x0 - 18, t: 'VAL', d: '价值区下沿'},
+  ].map(q => Object.assign(q, {y: y(q.p)})).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < L.length; i++) L[i].ly = Math.max(L[i].y, (L[i - 1].ly || L[i - 1].y) + 38);
+  L[0].ly = L[0].y;
+  for (const q of L) {
+    const on = hl(q.k), tx = 8, ty = q.ly, ex = Math.min(x0 - 40, 200);
+    o += `<g class="anat-g" data-k="${q.k}" opacity="${on ? 1 : .35}"><rect x="0" y="${ty - 16}" width="${ex}" height="32" fill="transparent"/><text x="${tx}" y="${ty - 2}" class="b" style="font-size:13px">${q.t}</text><text x="${tx}" y="${ty + 13}">${q.d}</text><path d="M${ex} ${ty - 6} L${ex + 10} ${ty - 6} L${q.tx - 4} ${q.y}" fill="none" stroke="var(--mute)" stroke-width="1"/><circle cx="${q.tx - 4}" cy="${q.y}" r="2.5" fill="var(--mute)"/></g>`;
+  }
+  return o;
+});
+$('anat').addEventListener('click', e => { const g = e.target.closest('[data-k]'); if (g) anSet(g.dataset.k); });
+function anRead() {
+  const A = AN;
+  if (anSel === 'all') {
+    $('anRd').innerHTML = `<div><div class="small mute">图中数值</div><div class="big">POC ${f2(A.pocP)}</div><div class="small mute">价值区 ${f2(A.val)}–${f2(A.vah)}，覆盖 ${(A.steps[A.steps.length - 1][2] * 100).toFixed(1)}% 的成交</div></div>
+    <div class="kv"><span>POC</span><span>${f2(A.pocP)}</span><span>VAH</span><span>${f2(A.vah)}</span><span>VAL</span><span>${f2(A.val)}</span><span>价值区外的 HVN</span><span>${f2(A.ctr(A.h2))}</span><span>两峰之间的 LVN</span><span>${f2(A.ctr(A.lv))}</span></div>
+    <div class="act">读图顺序：先看价格相对价值区的位置，判断平衡还是失衡；再看 POC 偏上还是偏下；最后看价值区外有没有其他 HVN，以及中间隔着的 LVN。图中价值区上方隔着一个 LVN，再往上是另一个 HVN：价格向上突破 VAH 后，可能较快穿过 ${f2(A.ctr(A.lv))} 一带，到 ${f2(A.ctr(A.h2))} 附近才放慢。</div>`;
+    return;
+  }
+  const T = TERMS[anSel];
+  $('anRd').innerHTML = `<div><div class="big" style="font-size:22px">${T.t}</div></div><div class="terms"><div><b>是什么</b>${T.what}</div><div><b>为什么会这样</b>${T.why}</div><div><b>怎么用</b>${T.use}</div></div><div class="like"><span class="mute">小区类比：</span>${T.like}</div>`;
+}
+anMark(); anRead();
+
+// ---------- 2. 地形图 ----------
+const TG = (() => {
+  const c = AN.v.map((_, i) => AN.ctr(i)), sig = 1.0;
+  const S = q => { let a = 0; for (let i = 0; i < c.length; i++) a += AN.v[i] * Math.exp(-(((q - c[i]) / sig) ** 2) / 2); return a; };
+  let mx = 0; for (let q = AL; q <= AH; q += 0.05) mx = Math.max(mx, S(q));
+  const h = q => 1 - S(q) / mx, g = q => (h(q + 0.01) - h(q - 0.01)) / 0.02;
+  const valleys = [], ridges = [];
+  for (let q = AL + 0.5; q <= AH - 0.5; q += 0.05) { const a = h(q - 0.05), b = h(q), d = h(q + 0.05); if (b < a && b <= d) valleys.push(+q.toFixed(2)); if (b > a && b >= d) ridges.push(+q.toFixed(2)); }
+  return {h, g, valleys, ridges};
+})();
+const T0 = TG.valleys.reduce((x, q) => TG.h(q) < TG.h(x) ? q : x);
+const tb = {x: T0, v: 0, run: false, act: null, start: T0, maxX: T0, minX: T0, wall: false};
+const LO_W = AL + 0.4, HI_W = AH - 0.4;
+const terr = canvas('terr', (W, H) => {
+  const ml = 10, mr = 10, mt = 16, mb = 34, x = sc(AL, AH, ml, W - mr), dep = H - mt - mb, gy = q => mt + 12 + (1 - TG.h(q)) * (dep - 24);
+  let o = '';
+  // 倒挂的成交量柱：成交越多挖得越深
+  AN.v.forEach((v, i) => { const xa = x(AN.edges[i]), xb = x(AN.edges[i + 1]); o += `<rect x="${xa + 1}" y="${mt}" width="${xb - xa - 2}" height="${Math.max(0, gy(AN.ctr(i)) - mt - 6)}" fill="${i === AN.poc ? 'var(--cau)' : i >= AN.a && i <= AN.b ? 'var(--page)' : 'var(--s1)'}" opacity=".16"/>`; });
+  let d = '';
+  for (let q = AL; q <= AH + 1e-9; q += 0.1) d += (d ? 'L' : 'M') + x(q).toFixed(1) + ' ' + gy(q).toFixed(1);
+  o += `<path d="${d} L${x(AH)} ${H - mb + 4} L${x(AL)} ${H - mb + 4}Z" fill="var(--soft)" stroke="none"/><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  o += `<line x1="${x(AL)}" x2="${x(AL)}" y1="${mt}" y2="${H - mb}" stroke="var(--mute)" stroke-dasharray="3 3"/><line x1="${x(AH)}" x2="${x(AH)}" y1="${mt}" y2="${H - mb}" stroke="var(--mute)" stroke-dasharray="3 3"/>`;
+  for (const q of TG.valleys) o += `<text x="${x(q)}" y="${gy(q) + 17}" text-anchor="middle" class="b">${Math.abs(q - AN.pocP) < 1.5 ? 'POC' : 'HVN'} ${f2(q)}</text>`;
+  for (const q of TG.ridges) o += `<text x="${x(q)}" y="${gy(q) - 10}" text-anchor="middle" class="b">LVN 山脊 ${f2(q)}</text>`;
+  ticks(AL, AH, 7).forEach(t => o += `<text x="${x(t)}" y="${H - 16}" text-anchor="middle">${t}</text>`);
+  o += `<text x="${x(AL) + 4}" y="${H - 2}">← 窗口最低价</text><text x="${x(AH) - 4}" y="${H - 2}" text-anchor="end">窗口最高价 →</text>`;
+  o += `<circle cx="${x(tb.x)}" cy="${gy(tb.x) - 9}" r="8" fill="var(--page)" stroke="var(--card)" stroke-width="2"/>`;
+  return o;
+});
+const nearV = q => TG.valleys.reduce((a, b) => Math.abs(b - q) < Math.abs(a - q) ? b : a);
+function tRead() {
+  const v = nearV(tb.x), isPoc = Math.abs(v - AN.pocP) < 1.5, rid = TG.ridges[0];
+  let head, msg = '';
+  if (tb.run) { head = '移动中'; msg = '球在山脊附近不会停留：要么滑回原来的谷底，要么越过山脊落入下一个谷底。'; }
+  else {
+    head = tb.wall ? '停在窗口边界' : isPoc ? '停在 POC 所在的谷底' : `停在 HVN ${f2(v)}`;
+    const crossed = (tb.start < rid) !== (tb.x < rid);
+    if (tb.act === 'upS') msg = crossed ? '冲击越过了山脊。' : `小幅冲击没有越过 ${f2(rid)} 的低量山脊，球滚回原来的谷底。对应平衡市中的假突破：上探 VAH 后收回价值区。`;
+    else if (tb.act === 'upL') msg = crossed ? `冲击越过 ${f2(rid)} 的低量山脊，球在山脊附近几乎不停留，直接落入上方 ${f2(v)} 的高量区。对应突破价值区并被接受：价格快速穿过低量区，到前一个换手密集区才放慢。` : '冲击没有越过山脊。';
+    else if (tb.act === 'dn') msg = tb.minX < AL + 1 ? '冲击把球推到窗口最低价附近。再往下没有任何成交记录，地形中断，价格需要靠新的成交建立价值。' : '下方没有其他谷底，球沿斜坡上行后滑回 POC 所在的谷底。对应跌破 VAL 后被买盘推回。';
+    else if (tb.act === 'drop') msg = Math.abs(tb.start - rid) < 1.2 ? `放在山脊附近，球很快滑向一侧：LVN 一带难以停留，价格会选择一个方向离开。` : `球滑到最近的谷底 ${f2(v)}。价格落在某个高量区的坡面上，倾向于回到该高量区。`;
+    else msg = '球停在成交最多的谷底。点击下方按钮施加冲击，或把球放到别的价位。';
+  }
+  $('tRd').innerHTML = `<div><div class="small mute">球的位置 ${f2(tb.x)}</div><div class="big">${head}</div></div><div class="kv"><span>谷底（HVN）</span><span>${TG.valleys.map(f2).join('、')}</span><span>山脊（LVN）</span><span>${TG.ridges.map(f2).join('、')}</span></div><div class="act">${msg}</div>`;
+}
+let raf = null, calm = 0;
+function tLoop() {
+  const G = 60, C = 1.6, dt = 1 / 60;
+  for (let k = 0; k < 2; k++) {
+    tb.v += (-G * TG.g(tb.x) - C * tb.v) * dt; tb.x += tb.v * dt;
+    if (tb.x < LO_W) { tb.x = LO_W; tb.v = Math.abs(tb.v) * 0.2; tb.wall = true; }
+    if (tb.x > HI_W) { tb.x = HI_W; tb.v = -Math.abs(tb.v) * 0.2; tb.wall = true; }
+    tb.maxX = Math.max(tb.maxX, tb.x); tb.minX = Math.min(tb.minX, tb.x);
+  }
+  if (Math.abs(tb.v) < 0.06 && Math.abs(TG.g(tb.x)) < 0.01) calm++; else calm = 0;
+  if (tb.wall && Math.abs(tb.v) < 0.3) calm += 3;
+  terr();
+  if (calm > 25) { tb.run = false; raf = null; if (!tb.wall) tb.x = nearV(tb.x); terr(); tRead(); return; }
+  raf = requestAnimationFrame(tLoop);
+}
+function tGo(act, v0, x0) {
+  if (x0 != null) tb.x = x0;
+  tb.start = tb.x; tb.maxX = tb.minX = tb.x; tb.v = v0; tb.act = act; tb.run = true; tb.wall = false; calm = 0;
+  tRead(); if (!raf) raf = requestAnimationFrame(tLoop);
+}
+$('tUpS').onclick = () => tGo('upS', 14);
+$('tUpL').onclick = () => tGo('upL', 22);
+$('tDn').onclick = () => tGo('dn', -18);
+$('tReset').onclick = () => { if (raf) { cancelAnimationFrame(raf); raf = null; } Object.assign(tb, {x: T0, v: 0, run: false, act: null, wall: false}); $('tDrop').value = T0; $('tDropO').textContent = f2(T0); terr(); tRead(); };
+$('tDrop').value = T0; $('tDropO').textContent = f2(T0);
+$('tDrop').oninput = e => { $('tDropO').textContent = f2(+e.target.value); tGo('drop', 0, +e.target.value); };
+tRead();
+
+// ---------- 3. 主图 ----------
 let win = p.window, k = null, timer = null;
-const endR = $('end'); endR.min = 252; endR.max = n - 1; endR.value = 600;
+const endR = $('end'); endR.min = 252; endR.max = n - 1; endR.value = 720;
 $('win').innerHTML = [63, 126, 252].map(w => `<button type="button" data-w="${w}">${w} 日</button>`).join('');
 const mark = () => $('win').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.w === win));
 $('win').onclick = e => { const b = e.target.closest('button'); if (b) { win = +b.dataset.w; stop(); draw(); } };
@@ -115,6 +384,8 @@ const main = canvas('main', (W, H) => {
   const hx = W - mr - hw, bmax = Math.max(...full.v);
   pr.v.forEach((v, i) => { const yt = y(pr.edges[i + 1]), yb = y(pr.edges[i]); const inVA = fin && i >= pr.a && i <= pr.b; o += `<rect x="${hx}" y="${yt + 0.4}" width="${v / bmax * hw}" height="${Math.max(0.8, yb - yt - 0.8)}" fill="${fin && i === pr.poc ? 'var(--cau)' : inVA ? 'var(--page)' : 'var(--s1)'}" opacity="${inVA || !fin ? .85 : .45}"/>`; });
   if (fin) {
+    const vw = FX.avwap(st, e).m, vwap = vw[vw.length - 1];
+    o += `<line x1="0" x2="${W - mr}" y1="${y(vwap)}" y2="${y(vwap)}" stroke="var(--m-avwap)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
     o += `<line x1="0" x2="${W - mr}" y1="${y(pr.pocP)}" y2="${y(pr.pocP)}" stroke="var(--cau)" stroke-width="1.5"/><text x="${ml + 4}" y="${y(pr.pocP) - 5}" class="b" style="fill:var(--cau)">POC ${f2(pr.pocP)}</text>`;
     o += `<text x="${ml + 4}" y="${y(pr.vah) - 5}">VAH ${f2(pr.vah)}</text><text x="${ml + 4}" y="${y(pr.val) + 14}">VAL ${f2(pr.val)}</text>`;
     pr.hvn.forEach(v => o += `<circle cx="${hx - 7}" cy="${y(v)}" r="3.5" fill="var(--cau)"/>`);
@@ -124,10 +395,12 @@ const main = canvas('main', (W, H) => {
 });
 function read() {
   const e = +endR.value, st = e - win + 1, pr = FX.profile(e, st), c = s[e].c;
+  const vw = FX.avwap(st, e).m, vwap = vw[vw.length - 1], pos = (pr.pocP - pr.val) / (pr.vah - pr.val), posT = pos > 0.62 ? '上部' : pos < 0.38 ? '下部' : '中部';
   const col = pr.where === '上方' ? 'var(--pos)' : pr.where === '下方' ? 'var(--neg)' : 'var(--neu)';
-  const tip = pr.where === '上方' ? '收盘在价值区上方，市场接受了更高的价格。回落时 VAH 一带是第一个参照。' : pr.where === '下方' ? '收盘在价值区下方，失去了主要换手区的支撑。下方要看高量节点。' : '收盘在价值区内部，处于主要换手区间，方向尚未离开这一区域。';
+  const up = pr.hvn.filter(v => v > c && (v < pr.val || v > pr.vah)).sort((a, b) => a - b)[0], dn = pr.hvn.filter(v => v < c && (v < pr.val || v > pr.vah)).sort((a, b) => b - a)[0];
+  const tip = pr.where === '上方' ? `收盘在价值区上方，市场在接受更高的价格。回落时 VAH ${f2(pr.vah)} 是第一个参照；若收回价值区内并停留，视为离开失败。` : pr.where === '下方' ? `收盘在价值区下方，失去主要换手区的支撑。${dn ? `下方最近的价值区外高量节点在 ${f2(dn)}。` : '下方没有价值区外的高量节点，价格位于窗口低位，缺少成交参照。'}` : `收盘在价值区内部，处于主要换手区间，适用区间思路，靠近 VAL 时关注买入；收盘站上 VAH 并停留，才算向上离开。${up ? `价值区上方还有高量节点 ${f2(up)}。` : ''}`;
   $('rd').innerHTML = `<div><div class="small mute">${s[st].t} 至 ${s[e].t}，收盘 ${f2(c)}</div><div class="big" style="color:${col}">价值区${pr.where}</div><div class="small mute">${win} 个交易日中，主要成交区间 ${f2(pr.val)}–${f2(pr.vah)}。</div></div>
-  <div class="kv"><span>POC</span><span>${f2(pr.pocP)}</span><span>VAH</span><span>${f2(pr.vah)}</span><span>VAL</span><span>${f2(pr.val)}</span>${pr.hvn.map((v, i) => `<span>HVN${i + 1}</span><span>${f2(v)}</span>`).join('')}${pr.lvn.map((v, i) => `<span>LVN${i + 1}</span><span>${f2(v)}</span>`).join('')}</div>
+  <div class="kv"><span>POC</span><span>${f2(pr.pocP)}</span><span>VAH</span><span>${f2(pr.vah)}</span><span>VAL</span><span>${f2(pr.val)}</span><span>价值区宽度</span><span>${pct((pr.vah / pr.val - 1) * 100).replace('+', '')}</span><span>POC 位置</span><span>价值区${posT}</span><span>同窗口 VWAP</span><span>${f2(vwap)}（较 POC ${pct((vwap / pr.pocP - 1) * 100)}）</span>${pr.hvn.map((v, i) => `<span>HVN${i + 1}</span><span>${f2(v)}</span>`).join('')}${pr.lvn.map((v, i) => `<span>LVN${i + 1}</span><span>${f2(v)}</span>`).join('')}</div>
   <ul class="chk"><li><b class="${pr.where === '内部' ? 'ok' : 'no'}">${pr.where === '内部' ? '✓' : '✕'}</b><span>收盘处于价值区</span><span class="v">${f2(c)} / ${f2(pr.val)}–${f2(pr.vah)}</span></li></ul>
   <div class="act">${tip}</div>`;
 }
@@ -136,7 +409,7 @@ $('play').onclick = () => { if (timer) { stop(); draw(); return; } const e = +en
 endR.oninput = () => { stop(); draw(); };
 read();
 
-// 单根K线的分配
+// ---------- 4. 单根K线的分配 ----------
 canvas('alloc', (W, H) => {
   const bar = {h: 11.8, l: 10.3, o: 10.6, c: 11.5, v: 3.0}, edges = [10, 10.5, 11, 11.5, 12], y = sc(9.9, 12.1, H - 10, 10), x0 = 60;
   let o = '';
@@ -148,7 +421,7 @@ canvas('alloc', (W, H) => {
   return o;
 });
 
-// 价值区扩展
+// ---------- 5. 价值区扩展 ----------
 const E = Math.min(n - 1, 600), DEMO = FX.profile(E, E - p.window + 1, {bins: 12});
 let step = 0, vtimer = null;
 const va = canvas('va', (W, H) => {
@@ -166,7 +439,7 @@ function vaRead() {
   const [a, b, f] = DEMO.steps[step], done = step === DEMO.steps.length - 1, next = DEMO.steps[step + 1];
   let why = '';
   if (step === 0) why = `从成交量最大的一档开始，它就是 POC（${DEMO.ctr(DEMO.poc).toFixed(1)}）。`;
-  if (next) { const up = a === next[0], vu = b + 1 < 12 ? DEMO.v[b + 1] : null, vd = a > 0 ? DEMO.v[a - 1] : null; why += ` 下一步比较上方一档 ${vu == null ? '（已到顶）' : (vu / DEMO.tot * 100).toFixed(1) + '%'} 与下方一档 ${vd == null ? '（已到底）' : (vd / DEMO.tot * 100).toFixed(1) + '%'}，${up ? '向上' : '向下'}扩展，图中加框的一档。`; }
+  if (next) { const up = a === next[0], vu = b + 1 < 12 ? DEMO.v[b + 1] : null, vd = a > 0 ? DEMO.v[a - 1] : null; why += ` 下一步比较上方一档 ${vu == null ? '（已到顶）' : (vu / DEMO.tot * 100).toFixed(1) + '%'} 与下方一档 ${vd == null ? '（已到底）' : (vd / DEMO.tot * 100).toFixed(1) + '%'}，${up ? '向上' : '向下'}扩展，即图中加框的一档。`; }
   if (done) why = `累计 ${(f * 100).toFixed(1)}%，达到 ${(p.value_area * 100).toFixed(0)}%，停止。价值区为 ${DEMO.edges[a].toFixed(1)}–${DEMO.edges[b + 1].toFixed(1)}。`;
   $('vaRd').innerHTML = `<div><div class="small mute">第 ${step} 步</div><div class="big">${(f * 100).toFixed(1)}%</div><div class="small mute">价值区已覆盖的成交量</div></div><div class="small" style="font-size:14px">${why}</div>`;
   va();
@@ -175,6 +448,154 @@ $('vaStep').onclick = () => { if (step < DEMO.steps.length - 1) { step++; vaRead
 $('vaReset').onclick = () => { step = 0; if (vtimer) { clearInterval(vtimer); vtimer = null; } vaRead(); };
 $('vaAuto').onclick = () => { if (vtimer) return; vtimer = setInterval(() => { if (step >= DEMO.steps.length - 1) { clearInterval(vtimer); vtimer = null; return; } step++; vaRead(); }, 700); };
 vaRead();
+
+// ---------- 6. 形态 ----------
+const SH = {
+  D: {name: 'D 型 · 平衡', plan: [[90, 100, 100, 0.12]], seed: 58, start: 100,
+    txt: '单峰，近似对称，POC 位于价值区中部。多空在一个区间里反复成交，市场接受当前的价值。', use: '区间思路：靠近 VAL 关注买入，靠近 VAH 不追高；等待收盘离开价值区并被接受，再切换到趋势思路。成长股在阶段 1 底部和阶段 2 中途的整理期常见这种形态。'},
+  P: {name: 'P 型 · 上方换手', plan: [[12, 82, 100, 0.45, 1.3], [78, 100, 100, 0.12]], seed: 33, start: 82,
+    txt: '上部厚、下部细长。价格从低位快速上涨，到高位后停下来大量换手，下方的细尾是快速上涨时留下的低量区。', use: '厚部在上方并持续，说明更高的价格被接受，回踩时先看 POC 和 VAL。若出现在长期下跌之后，上涨可能来自空头回补，关键看后续能否在厚部守住。下方细尾是 LVN，跌入后下行较快。'},
+  b: {name: 'b 型 · 下方换手', plan: [[12, 120, 100, 0.45, 1.3], [78, 100, 100, 0.12]], seed: 12, start: 120,
+    txt: '下部厚、上部细长。价格从高位快速下跌，到低位后停下来大量换手，上方细尾是快速下跌时留下的低量区。', use: '常见于多头平仓或长线卖方离场后的低位整理。厚部持续，说明更低的价格被接受；反弹进入上方细尾时阻力小，到细尾顶端的旧高量区才遇到压力。'},
+  B: {name: '双峰 · 两个平衡区', plan: [[42, 92, 92, 0.15], [6, 92, 108, 0.6, 1.4], [42, 108, 108, 0.15]], seed: 7, start: 92,
+    txt: '两个 HVN，中间夹一个 LVN。窗口内先后形成了两段平衡，中间是一次快速迁移。', use: '两个峰是两个参照区，中间的 LVN 是分界线。价格在上方峰内，LVN 是止损参照；跌穿 LVN，下一个停靠点是下方的峰。主图 252 日窗口在上涨中途常呈这种形态。'},
+  I: {name: '细长 · 趋势', plan: [[90, 80, 122, 0.3]], seed: 12, start: 80,
+    txt: '成交在各价位分布较均匀，没有突出的峰，价值区很宽。价格在单向寻找价值，窗口内没有形成共识。', use: '此时 POC 和价值区的参照意义弱，应缩短窗口、从趋势起点锚定统计，或改用 AVWAP 和均线跟踪趋势。'},
+};
+let shK = 'D';
+$('shSeg').innerHTML = Object.entries(SH).map(([k2, q]) => `<button type="button" data-k="${k2}">${q.name.split(' · ')[0]}</button>`).join('');
+const shMark = () => $('shSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === shK));
+$('shSeg').onclick = e => { const b = e.target.closest('button'); if (b) { shK = b.dataset.k; shMark(); shape(); shRead(); } };
+for (const q of Object.values(SH)) { q.bars = walk(q.seed, q.start, q.plan); q.pr = vp(q.bars, 30); }
+const shape = canvas('shape', (W, H) => {
+  const q = SH[shK], B = q.bars, R = q.pr, hw = Math.min(170, W * 0.32), mr = 44, mt = 10, mb = 10, cx1 = W - mr - hw - 14, x = sc(-0.5, B.length - 0.5, 4, cx1), lo = R.edges[0] * 0.99, hi = R.edges[30] * 1.01, y = sc(lo, hi, H - mb, mt);
+  let o = yax(y, lo, hi, W - mr, 4);
+  o += `<rect x="0" y="${y(R.vah)}" width="${W - mr}" height="${y(R.val) - y(R.vah)}" fill="var(--page)" opacity=".08"/>`;
+  o += candles(B, 0, B.length - 1, x, y, Math.max(1, (cx1 - 4) / B.length * 0.6));
+  const hx = W - mr - hw, bm = Math.max(...R.v);
+  R.v.forEach((v, i) => { const inVA = i >= R.a && i <= R.b; o += `<rect x="${hx}" y="${y(R.edges[i + 1]) + 0.5}" width="${v / bm * hw}" height="${Math.max(0.8, y(R.edges[i]) - y(R.edges[i + 1]) - 1)}" fill="${i === R.poc ? 'var(--cau)' : inVA ? 'var(--page)' : 'var(--s1)'}" opacity="${inVA ? .85 : .45}"/>`; });
+  o += `<line x1="0" x2="${W - mr}" y1="${y(R.pocP)}" y2="${y(R.pocP)}" stroke="var(--cau)" stroke-width="1.5"/>`;
+  return o;
+});
+function shRead() {
+  const q = SH[shK], R = q.pr, pos = (R.pocP - R.edges[0]) / (R.edges[30] - R.edges[0]), wid = (R.vah / R.val - 1) * 100, rng = (R.edges[30] / R.edges[0] - 1) * 100;
+  $('shRd').innerHTML = `<div><div class="big" style="font-size:22px">${q.name}</div></div><div class="kv"><span>POC 在窗口价格范围中的位置</span><span>${(pos * 100).toFixed(0)}%</span><span>价值区宽度 / 窗口振幅</span><span>${wid.toFixed(1)}% / ${rng.toFixed(1)}%</span></div><div class="terms"><div><b>成交堆在哪里</b>${q.txt}</div><div><b>怎么用</b>${q.use}</div></div>`;
+}
+shMark(); shRead();
+
+// ---------- 7. 四种剧本 ----------
+const BASE = walk(6, 100, [[60, 100, 100, 0.14]]), BP = vp(BASE, 40), c0 = BASE[BASE.length - 1].c;
+const SC = {
+  rot: {name: '一 · 区内轮动', plan: [[10, c0, BP.vah * 0.995, 0.35], [12, BP.vah, BP.val * 1.01, 0.3], [10, BP.val, BP.pocP, 0.3], [8, BP.pocP, BP.pocP, 0.2]], seed: 30, sd: 0.007,
+    phases: [[0, '价格在价值区内运行，收盘始终没有离开 VAL–VAH。'], [8, '上探 VAH 附近后回落，上沿的卖方仍然占优。'], [20, '回落到 VAL 附近后被买盘推回，下沿的买方同样有效。'], [30, '价格回到 POC 一带。新增成交仍堆在原价值区内，价值没有移动。']],
+    use: '区间思路：VAL 附近关注买入，VAH 附近不追高；POC 是中轴。成长股在两次上涨之间的整理常属于这一剧本，持仓者无需操作，等待离开价值区的信号。'},
+  acc: {name: '二 · 向上突破并被接受', plan: [[7, c0, BP.vah * 1.055, 0.5, 1.6], [6, BP.vah * 1.055, BP.vah * 1.008, 0.5], [27, BP.vah * 1.03, BP.vah * 1.085, 0.18]], seed: 28,
+    phases: [[0, '价格放量离开价值区上沿。'], [5, '收盘连续站在 VAH 上方，离开得到初步确认。'], [8, '第一次回踩，靠近旧 VAH 时止跌，没有收回价值区：旧的上沿转为支撑。'], [16, '新的成交在旧价值区上方堆积，新的 POC 出现在原价值区之外，价值上移完成。']],
+    use: '建仓或加仓的典型位置是第一次回踩旧 VAH 并守住时，止损放在旧 VAH 下方或旧价值区内的 LVN 外侧。新的价值区形成后，参照价位随之上移。'},
+  fail: {name: '三 · 突破失败', plan: [[5, c0, BP.vah * 1.045, 0.55, 1.4], [4, BP.vah * 1.02, BP.pocP, 0.6, 1.2], [8, BP.pocP, BP.val * 1.01, 0.35], [23, BP.val * 1.005, BP.val * 1.012, 0.2]], seed: 89,
+    phases: [[0, '价格上冲离开价值区上沿，收盘连续停在 VAH 上方。'], [7, '突破没有吸引足够的跟随买盘，收盘重新回到价值区内。'], [10, '回到区内后继续走向价值区另一侧。Market Profile 的经验规则认为，离开后重新进入并站稳，价格较大概率穿越整个价值区（“80% 规则”）。该规则基于日内数据提出，日线上缺少可靠统计，此处仅作观察参照。'], [17, '价格到达 VAL 一带，穿越了整个价值区，之后在原价值区内重新轮动。突破失败后，追高买入的仓位成为上方的卖压来源。']],
+    use: '风控信号：突破后两到三日收回价值区并停留，按突破失败处理，追高的仓位离场或减仓；VAL 成为下一个观察点。'},
+  dn: {name: '四 · 向下跌破并被接受', plan: [[7, c0, BP.val * 0.95, 0.5, 1.6], [5, BP.val * 0.95, BP.val * 0.985, 0.4], [28, BP.val * 0.965, BP.val * 0.9, 0.18]], seed: 5,
+    phases: [[0, '价格放量跌破价值区下沿。'], [6, '反弹回到 VAL 下方即受阻，没有收回价值区：旧的下沿转为压力。'], [12, '新的成交在原价值区下方堆积，更低的价格被接受，价值下移。']],
+    use: '风控：跌破 VAL 后反弹无法收回，是减仓或离场的依据。下方若是 LVN，下行较快，直到进入下一个 HVN 才可能放慢。'},
+};
+for (const q of Object.values(SC)) { q.bars = walk(q.seed, c0, q.plan, q.sd); const all = BASE.concat(q.bars); q.lo = Math.min(...all.map(z => z.l)) * 0.99; q.hi = Math.max(...all.map(z => z.h)) * 1.01; }
+let scK = 'acc', scD = 40, sTimer = null;
+$('scSeg').innerHTML = Object.entries(SC).map(([k2, q]) => `<button type="button" data-k="${k2}">${q.name.split(' · ')[1]}</button>`).join('');
+const scMark = () => $('scSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === scK));
+$('scSeg').onclick = e => { const b = e.target.closest('button'); if (b) { scK = b.dataset.k; scMark(); scStop(); scD = 40; scDraw(); } };
+const scen = canvas('scen', (W, H) => {
+  const q = SC[scK], all = BASE.concat(q.bars), cur = BASE.concat(q.bars.slice(0, scD)), N = all.length;
+  const lo = q.lo, hi = q.hi, bins = 40;
+  const P0 = vp(BASE, bins, lo, hi), P1 = scD ? vp(q.bars.slice(0, scD), bins, lo, hi) : null;
+  const hw = Math.min(190, W * 0.3), mr = 44, mt = 10, mb = 18, cx1 = W - mr - hw - 14, x = sc(-0.5, N - 0.5, 4, cx1), y = sc(lo, hi, H - mb, mt);
+  let o = yax(y, lo, hi, W - mr, 5);
+  o += `<rect x="0" y="${y(BP.vah)}" width="${W - mr}" height="${y(BP.val) - y(BP.vah)}" fill="var(--page)" opacity=".1"/>`;
+  o += `<line x1="0" x2="${W - mr}" y1="${y(BP.pocP)}" y2="${y(BP.pocP)}" stroke="var(--cau)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+  o += `<line x1="${x(59.5)}" x2="${x(59.5)}" y1="${mt}" y2="${H - mb}" stroke="var(--rule)" stroke-width="1.5"/><text x="${x(59.5) + 4}" y="${H - 4}">剧本开始</text><text x="${x(0)}" y="${H - 4}">平衡期 60 日</text>`;
+  o += candles(cur, 0, cur.length - 1, x, y, Math.max(1, (cx1 - 4) / N * 0.6));
+  o += `<text x="${cx1 - 4}" y="${y(BP.vah) - 5}" text-anchor="end">原 VAH ${f2(BP.vah)}</text><text x="${cx1 - 4}" y="${y(BP.val) + 14}" text-anchor="end">原 VAL ${f2(BP.val)}</text>`;
+  const hx = W - mr - hw, bm = Math.max(...P0.v, ...(P1 ? P1.v : [0])) , bh = (y(lo) - y(hi)) / bins;
+  P0.v.forEach((v, i) => o += `<rect x="${hx}" y="${y(P0.edges[i + 1]) + 0.5}" width="${v / bm * hw}" height="${Math.max(0.8, bh - 1)}" fill="var(--s1)" opacity=".45"/>`);
+  if (P1) {
+    P1.v.forEach((v, i) => o += `<rect x="${hx}" y="${y(P1.edges[i + 1]) + 0.5 + bh * 0.2}" width="${v / bm * hw}" height="${Math.max(0.6, bh * 0.6 - 1)}" fill="${i === P1.poc && scD >= 10 ? 'var(--cau)' : 'var(--page)'}" opacity=".9"/>`);
+    if (scD >= 10) o += `<text x="${hx + 4}" y="${y(P1.pocP) - 4}" class="b" style="fill:var(--cau)">新 POC ${f2(P1.pocP)}</text>`;
+  }
+  return o;
+});
+function scRead() {
+  const q = SC[scK], B = q.bars.slice(0, scD), NP = scD >= 10 ? vp(B, 40, q.lo, q.hi) : null;
+  let streak = 0, out = false, back = false;
+  B.forEach(z => { const o2 = z.c > BP.vah * 1.003 || z.c < BP.val * 0.997; streak = o2 ? streak + 1 : 0; if (streak >= 2) out = true; if (out && !o2) back = true; });
+  const last = B.length ? B[B.length - 1].c : c0, side = last > BP.vah * 1.003 ? '上方' : last < BP.val * 0.997 ? '下方' : '内部';
+  const ov = NP ? overlap(NP, BP) : null;
+  let lab = '仍在原价值区内', col = 'var(--neu)';
+  if (NP && ov < 0.35 && NP.pocP > BP.vah) { lab = '价值上移，已被接受'; col = 'var(--pos)'; }
+  else if (NP && ov < 0.35 && NP.pocP < BP.val) { lab = '价值下移，已被接受'; col = 'var(--neg)'; }
+  else if (back && side === '内部') { lab = '离开后收回：突破失败'; col = 'var(--cau)'; }
+  else if (streak >= 2) { lab = side === '上方' ? '已离开上沿，等待确认' : '已跌出下沿，等待确认'; col = side === '上方' ? 'var(--pos)' : 'var(--neg)'; }
+  const ph = q.phases.filter(z => z[0] <= Math.max(0, scD - 1)).pop() || q.phases[0];
+  $('scRd').innerHTML = `<div><div class="small mute">剧本${q.name.split(' · ')[0]} · 之后第 ${scD} 日 · 收盘 ${f2(last)}</div><div class="big" style="color:${col}">${lab}</div></div>
+  <div class="kv"><span>收盘相对原价值区</span><span>${side}</span><span>连续在区外收盘</span><span>${streak} 日</span><span>新增成交的 POC</span><span>${NP ? f2(NP.pocP) : '满 10 日后计算'}</span><span>新旧价值区重叠</span><span>${NP ? (ov * 100).toFixed(0) + '%' : '—'}</span></div>
+  <div class="small">${ph[1]}</div><div class="act">${q.use}</div>`;
+}
+function scDraw() { scen(); scRead(); $('scDay').value = scD; $('scDayO').textContent = scD + ' 日'; }
+function scStop() { if (sTimer) { clearInterval(sTimer); sTimer = null; } $('scPlay').textContent = '▶ 播放'; $('scPlay').classList.remove('on'); }
+$('scPlay').onclick = () => { if (sTimer) return scStop(); if (scD >= 40) scD = 0; $('scPlay').textContent = '❚❚ 暂停'; $('scPlay').classList.add('on'); sTimer = setInterval(() => { scD++; scDraw(); if (scD >= 40) scStop(); }, 160); };
+$('scDay').oninput = e => { scStop(); scD = +e.target.value; scDraw(); };
+scMark(); scDraw();
+
+// ---------- 8. 价值迁移 ----------
+let mgW = 63, mgSel = null, mgGeo = null;
+$('mgSeg').innerHTML = [42, 63, 126].map(w => `<button type="button" data-w="${w}">${w} 日</button>`).join('');
+const mgMark = () => $('mgSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.w === mgW));
+$('mgSeg').onclick = e => { const b = e.target.closest('button'); if (b) { mgW = +b.dataset.w; mgSel = null; mgMark(); mgDraw(); } };
+function blocks() {
+  const out = [];
+  for (let a = n % mgW; a + mgW <= n; a += mgW) out.push(FX.profile(a + mgW - 1, a, {bins: 30}));
+  out.forEach((r, i) => {
+    const q = out[i - 1];
+    if (!q) { r.rel = '起点'; r.tone = 'var(--s1)'; r.sep = false; return; }
+    r.sep = r.val >= q.vah || r.vah <= q.val;
+    r.rel = r.pocP > q.vah ? '上移' : r.pocP < q.val ? '下移' : '重叠';
+    r.tone = r.rel === '上移' ? 'var(--up)' : r.rel === '下移' ? 'var(--dn)' : 'var(--s1)';
+    r.ov = overlap(r, q);
+  });
+  return out;
+}
+let BL = blocks();
+const mig = canvas('mig', (W, H) => {
+  const ml = 4, mr = 44, mt = 10, mb = 18, x = sc(-0.5, n - 0.5, ml, W - mr), lo = Math.min(...s.map(z => z.l)) * 0.97, hi = Math.max(...s.map(z => z.h)) * 1.02, y = sc(lo, hi, H - mb, mt);
+  let o = yax(y, lo, hi, W - mr, 5);
+  BL.forEach((r, i) => {
+    const xa = x(r.start - 0.5), xb = x(r.end + 0.5), sel = mgSel === i;
+    o += `<rect x="${xa + 1}" y="${y(r.vah)}" width="${xb - xa - 2}" height="${y(r.val) - y(r.vah)}" fill="${r.tone}" fill-opacity="${sel ? .3 : .16}" stroke="${r.tone}" stroke-width="${sel ? 2.5 : r.sep ? 1.6 : 1}"${r.sep ? '' : ' stroke-dasharray="4 3"'}/>`;
+    o += `<line x1="${xa + 1}" x2="${xb - 1}" y1="${y(r.pocP)}" y2="${y(r.pocP)}" stroke="${r.tone}" stroke-width="2"/>`;
+  });
+  o += candles(s, 0, n - 1, x, y, Math.max(0.8, (W - ml - mr) / n * 0.55));
+  for (let i = 1; i < BL.length; i++) { const a = BL[i - 1], b = BL[i]; o += `<line x1="${x((a.start + a.end) / 2)}" y1="${y(a.pocP)}" x2="${x((b.start + b.end) / 2)}" y2="${y(b.pocP)}" stroke="var(--ink)" stroke-width="1" opacity=".5"/>`; }
+  BL.forEach((r, i) => { if (i) o += `<text x="${x((r.start + r.end) / 2)}" y="${H - 4}" text-anchor="middle" style="fill:${r.tone}">${r.rel === '上移' ? '↑' : r.rel === '下移' ? '↓' : '＝'}</text>`; });
+  mgGeo = {x0: ml, x1: W - mr};
+  return o;
+});
+function mgRead() {
+  const up = BL.filter(r => r.rel === '上移').length, dn = BL.filter(r => r.rel === '下移').length, eq = BL.filter(r => r.rel === '重叠').length;
+  const seq = BL.slice(1).map(r => `<span style="color:${r.tone}">${r.rel === '上移' ? '↑' : r.rel === '下移' ? '↓' : '＝'}</span>`).join(' ');
+  let det = '<div class="small mute">点击图中的方框查看该段的价值区。</div>';
+  if (mgSel != null) {
+    const r = BL[mgSel], q = BL[mgSel - 1];
+    det = `<div class="kv"><span>区间</span><span>${s[r.start].t} 至 ${s[r.end].t}</span><span>POC</span><span>${f2(r.pocP)}</span><span>价值区</span><span>${f2(r.val)}–${f2(r.vah)}</span>${q ? `<span>相对上一段</span><span>${r.rel}${r.sep ? '，不重叠' : ''}</span><span>与上一段重叠</span><span>${(r.ov * 100).toFixed(0)}%</span><span>POC 变化</span><span>${pct((r.pocP / q.pocP - 1) * 100)}</span>` : ''}</div>`;
+  }
+  $('mgRd').innerHTML = `<div><div class="small mute">共 ${BL.length} 段，每段 ${mgW} 日</div><div class="big">上移 ${up} · 重叠 ${eq} · 下移 ${dn}</div><div style="font-size:18px;letter-spacing:2px;margin-top:4px">${seq}</div></div>${det}
+  <div class="act">合成股票依次经历下跌、筑底、上涨、见顶和再次下跌。对照上方序列：下跌段以下移为主，底部出现重叠，上涨段以上移为主，中途的重叠对应上涨中的整理，顶部重叠之后转为下移。持有者关注的是“上移”序列何时中断：第一次出现重叠，说明上涨进入整理；随后出现下移，说明更低的价格开始被接受。</div>`;
+}
+function mgDraw() { BL = blocks(); mig(); mgRead(); }
+$('mig').addEventListener('click', e => {
+  if (!mgGeo) return; const b = $('mig').getBoundingClientRect(), i = (e.clientX - b.left - mgGeo.x0) / (mgGeo.x1 - mgGeo.x0) * n;
+  const j = BL.findIndex(r => i >= r.start - 0.5 && i <= r.end + 0.5); if (j >= 0) { mgSel = j; mig(); mgRead(); }
+});
+mgMark(); mgRead();
+
 $('ptab').innerHTML = FX.params('profile', [['window', '默认统计窗口（交易日）'], ['bins', '价格分档数'], ['value_area', '价值区覆盖的成交量比例'], ['nodes', '列出的高量、低量节点个数']]);
 }
 </script>

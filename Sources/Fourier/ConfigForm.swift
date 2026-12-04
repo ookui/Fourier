@@ -1,3 +1,4 @@
+import FourierEngine
 import AppKit
 import SwiftUI
 
@@ -299,10 +300,10 @@ struct ConfigPane: View {
     guard let text = v as? String, ["int", "float"].contains(f["kind"].string) else { return v }
     let s = text.trimmingCharacters(in: .whitespaces)
     if f["kind"].string == "int" {
-      guard let n = Int(s) else { throw EngineFailure(message: f["label"].string + " 须为整数") }
+      guard let n = Int(s) else { throw EngineFailure(f["label"].string + " 须为整数") }
       return n
     }
-    guard let d = Double(s), d.isFinite else { throw EngineFailure(message: f["label"].string + " 须为数字") }
+    guard let d = Double(s), d.isFinite else { throw EngineFailure(f["label"].string + " 须为数字") }
     return d
   }
 

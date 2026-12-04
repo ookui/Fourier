@@ -22,6 +22,8 @@ from engine.analysis import (
 
 
 CHAN_FLOOR = pd.Timestamp("1980-01-01")
+# Workspace keys handed to CChanConfig; the rest of chan.py keeps its upstream defaults.
+CHAN_KEYS = ("bi_strict", "bs_type", "print_warning", "trigger_step", "divergence_rate", "macd_algo")
 
 
 def chan(d, tf, p):
@@ -29,7 +31,7 @@ def chan(d, tf, p):
     r["params"] = p
     if d.empty:
         return r
-    cfg = {k: p[k] for k in ("bi_strict", "bs_type", "print_warning", "trigger_step")}
+    cfg = {k: p[k] for k in CHAN_KEYS}
     if tf == "D":
         d = d.tail(p["daily_window"])
     # chan.py requires every bar to be later than its fixed 1980-01-01 sentinel.

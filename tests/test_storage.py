@@ -130,6 +130,22 @@ class StorageTest(unittest.TestCase):
         self.assertEqual(self.s.frame(self.i).close.iloc[-1], 12.3)
         self.assertFalse(self.s.rows("SELECT * FROM source_changes"))
 
+    def test_disabled_wind_with_existing_wind_history(self):
+        self.update(source="wind")
+        generation = self.s.inst(self.i)["gen"]
+        self.s.cfg["sources"]["wind"]["mode"] = "off"
+        self.calls.clear()
+        self.live = [bar("2024-01-04", 12)]
+        self.update("2024-01-04")
+        self.assertEqual([(src, act) for src, act, *_ in self.calls], [("yfinance", "live")])
+        self.assertEqual(self.s.inst(self.i)["primary_source"], "windpy")
+        self.assertEqual(self.s.inst(self.i)["gen"], generation)
+        self.assertEqual(self.s.patched(self.i), ["2024-01-04"])
+        self.history.append(bar("2024-01-04", 12.3))
+        self.update("2024-01-04", source="yfinance")
+        self.assertEqual(self.s.inst(self.i)["gen"], generation + 1)
+        self.assertEqual(self.s.one("SELECT count(*) n FROM bars_daily_archive")["n"], 3)
+
     def test_lag_without_fill(self):
         self.s.cfg["sources"]["wind"]["mode"] = "off"
         self.update()

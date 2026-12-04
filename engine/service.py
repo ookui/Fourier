@@ -12,7 +12,7 @@ from engine.config import (
 from engine.store import Store
 from engine.studies import ORDER, TITLES, run, adjust, weekly
 from engine.structure import point_changes
-from engine.data.calendar import incomplete_week, latest
+from engine.data.calendar import calendar_warnings, incomplete_week, latest
 from engine.data.symbols import parse
 from engine.sync import sync, wanted
 
@@ -682,6 +682,7 @@ class Service:
             )
         if op == "settings":
             return dict(
+                calendars=calendar_warnings(s.cfg),
                 root=str(s.root),
                 database=str(s.path),
                 config=current_config_text(s.root / "tamon.toml"),

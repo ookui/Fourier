@@ -7,7 +7,7 @@ const FX = (() => {
     trend: {fast: 50, mid: 150, slow: 200, rising_days: 21, year: 252, low_multiple: 1.3, high_multiple: 0.75, neutral_score: 6},
     avwap: {year: 252, test_pct: 1.0, event_days: 5},
     profile: {window: 252, bins: 60, value_area: 0.7, nodes: 3},
-    chan: {bi_strict: true, bs_type: '1,1p,2,2s,3a,3b', daily_window: 1000, recent_daily: 10, recent_weekly: 3},
+    chan: {bi_strict: true, bs_type: '1,1p,2,2s,3a,3b', divergence_rate: 1.0, macd_algo: 'full_area', daily_window: 1000, recent_daily: 10, recent_weekly: 3},
     levels: {merge_pct: 1.0, nearby: 2},
     playbook: {template_min: 7, risk_max_pct: 8.0, extended_pct: 20.0, template_weak: 6, warn_many: 3},
   };

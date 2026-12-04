@@ -2,7 +2,7 @@ import json, unittest
 import pandas as pd
 from engine.config import ROOT, defaults, digest
 from engine.studies import run, adjust, weekly
-from engine.structure import frame, CChan, CChanConfig, KL_TYPE
+from engine.structure import frame, CChan, CChanConfig, KL_TYPE, CHAN_KEYS
 from Plot.PlotMeta import CChanPlotMeta
 
 
@@ -57,12 +57,7 @@ class Regression(unittest.TestCase):
                             config=CChanConfig(
                                 {
                                     x: defaults()["chan"][x]
-                                    for x in (
-                                        "bi_strict",
-                                        "trigger_step",
-                                        "bs_type",
-                                        "print_warning",
-                                    )
+                                    for x in CHAN_KEYS
                                 }
                             ),
                         )[0]

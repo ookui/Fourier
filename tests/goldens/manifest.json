@@ -1,0 +1,1067 @@
+{
+  "commit": "be02a3fa5bcc674fe0878c5a60fd06443c131885",
+  "fixtures": {
+    "CN:600519.SH": [
+      {
+        "as_of": "2024-01-02",
+        "file": "CN_600519.SH-2024-01-02.json.gz",
+        "sha256": "8ac06b2384055ac88e380fa45272b1ec70707410a0fa90e839a094d6926b969a"
+      },
+      {
+        "as_of": "2024-01-30",
+        "file": "CN_600519.SH-2024-01-30.json.gz",
+        "sha256": "7be74ef043eb27ac1bb638ca16e83370c9cc61cc73d812adf6bec2049ebb5cf8"
+      },
+      {
+        "as_of": "2024-03-06",
+        "file": "CN_600519.SH-2024-03-06.json.gz",
+        "sha256": "a840a111b45b763a66c17858b4d370175c3b2954854c704d2691ccf9c780213f"
+      },
+      {
+        "as_of": "2024-04-03",
+        "file": "CN_600519.SH-2024-04-03.json.gz",
+        "sha256": "d957b2f5520ff54567e095c54ac6d1bfdb92b277ca639c62ad501fba96c0c008"
+      },
+      {
+        "as_of": "2024-05-08",
+        "file": "CN_600519.SH-2024-05-08.json.gz",
+        "sha256": "5a4ba5cd03d01fffbbd7b19a7071e68033c0d9212855d7d0e242d0044891c02c"
+      },
+      {
+        "as_of": "2024-06-05",
+        "file": "CN_600519.SH-2024-06-05.json.gz",
+        "sha256": "d63eab7bdfbf45052b59dc89a4d85787ec377f79e418f3f578967f298b6167c2"
+      },
+      {
+        "as_of": "2024-06-18",
+        "file": "CN_600519.SH-2024-06-18.json.gz",
+        "sha256": "61977dbe43430cdb6a59bc979671113225177647a6eff4f182cab2f65bdbf6c5"
+      },
+      {
+        "as_of": "2024-06-19",
+        "file": "CN_600519.SH-2024-06-19.json.gz",
+        "sha256": "a7420add1d265f9b968a92fa0ac986358a503a2ecec31ad9ac36445ff8e6da21"
+      },
+      {
+        "as_of": "2024-06-20",
+        "file": "CN_600519.SH-2024-06-20.json.gz",
+        "sha256": "916db542e7ac34f41e4de92b1374c5e188a9bf88bc99fe8184331fb54fcdbd2f"
+      },
+      {
+        "as_of": "2024-07-04",
+        "file": "CN_600519.SH-2024-07-04.json.gz",
+        "sha256": "46f8918a92a6c44683da6f15e49ceb05285afb9ac4e72a63bfed5e2597c973d7"
+      },
+      {
+        "as_of": "2024-08-01",
+        "file": "CN_600519.SH-2024-08-01.json.gz",
+        "sha256": "7ac263dbc2e26273fd0619692b8d402ab108d97a0e71d70c509f32788024cbf5"
+      },
+      {
+        "as_of": "2024-08-29",
+        "file": "CN_600519.SH-2024-08-29.json.gz",
+        "sha256": "05870a03ac69367b4e5061d9e5043ac588546fa7d938bf33cb2e2f7e67e895c8"
+      },
+      {
+        "as_of": "2024-09-30",
+        "file": "CN_600519.SH-2024-09-30.json.gz",
+        "sha256": "3a6635bf5e2fae3258a3be55fe6e302226fa2a80fd92b866163135951adedbd1"
+      },
+      {
+        "as_of": "2024-11-04",
+        "file": "CN_600519.SH-2024-11-04.json.gz",
+        "sha256": "b74df3828becd95bda3b42d98a36e99beb69a3829e1483a40a35e97112103e9b"
+      },
+      {
+        "as_of": "2024-12-02",
+        "file": "CN_600519.SH-2024-12-02.json.gz",
+        "sha256": "bb16c86aa2e6e8feab3ceaf97bb27f1e159d7fc9b2e53fc511a8ff9db278f6dd"
+      },
+      {
+        "as_of": "2024-12-19",
+        "file": "CN_600519.SH-2024-12-19.json.gz",
+        "sha256": "e72041f9928540d67bf18ba449a8580f5666a5651de3f337c1221e22a96adf22"
+      },
+      {
+        "as_of": "2024-12-20",
+        "file": "CN_600519.SH-2024-12-20.json.gz",
+        "sha256": "50962640effe97c7f0568b70ea11c15329dea0ad90f80399e592aed90b2732c7"
+      },
+      {
+        "as_of": "2024-12-23",
+        "file": "CN_600519.SH-2024-12-23.json.gz",
+        "sha256": "1ae1cad4fbb68e636f2ca3fb8e936f4097606f986bd2ad71f3b6579478596676"
+      },
+      {
+        "as_of": "2024-12-30",
+        "file": "CN_600519.SH-2024-12-30.json.gz",
+        "sha256": "4c5bddabfc9548e8d3c992369c3aa39819cc7b8a696a74e938485d9561455501"
+      },
+      {
+        "as_of": "2025-02-05",
+        "file": "CN_600519.SH-2025-02-05.json.gz",
+        "sha256": "ba469d36a242c0662f600752908da52a344166f23728fc919e754083c624bd5a"
+      },
+      {
+        "as_of": "2025-03-05",
+        "file": "CN_600519.SH-2025-03-05.json.gz",
+        "sha256": "1c7ddfb03831a1f8d9cff99a7f21b8c9a9d459d44c3a3e40b44c04710ddb3dc6"
+      },
+      {
+        "as_of": "2025-04-02",
+        "file": "CN_600519.SH-2025-04-02.json.gz",
+        "sha256": "1f6eb4f466e0cbd299cb53afd5e27de74657fa5bab26e921696ad5e014916966"
+      },
+      {
+        "as_of": "2025-05-06",
+        "file": "CN_600519.SH-2025-05-06.json.gz",
+        "sha256": "c76478d73c5c759ea8c57a5efcd13a35724fb562ca5aee75c0562c34502b1b22"
+      },
+      {
+        "as_of": "2025-06-04",
+        "file": "CN_600519.SH-2025-06-04.json.gz",
+        "sha256": "03bec8bec5249f7f84e670e0ea5b0d5d474ccee232909e3748b57260fed52f64"
+      },
+      {
+        "as_of": "2025-06-25",
+        "file": "CN_600519.SH-2025-06-25.json.gz",
+        "sha256": "0d33dc58b2552282fed1d35ba074e4a4a51575310ab50d3a28f3981651abd186"
+      },
+      {
+        "as_of": "2025-06-26",
+        "file": "CN_600519.SH-2025-06-26.json.gz",
+        "sha256": "4e6154a1e69be0e05914b2e4165980a773b6f8c7f8392976b5fbd9a5f373e676"
+      },
+      {
+        "as_of": "2025-06-27",
+        "file": "CN_600519.SH-2025-06-27.json.gz",
+        "sha256": "689b299756c6847d67bf5adcc5852b77dd62878d8d6b58a81e1d014b175fc83e"
+      },
+      {
+        "as_of": "2025-07-02",
+        "file": "CN_600519.SH-2025-07-02.json.gz",
+        "sha256": "c6c6bbd4dc943e13be6bfe5d5d96c2fdd1af61c33fb36abb7a1f5128751468b3"
+      },
+      {
+        "as_of": "2025-07-30",
+        "file": "CN_600519.SH-2025-07-30.json.gz",
+        "sha256": "bfe6f47bc4d3f8492b4128d434c350d391b9604f87b08406149d3ebcd9f0ed13"
+      },
+      {
+        "as_of": "2025-08-27",
+        "file": "CN_600519.SH-2025-08-27.json.gz",
+        "sha256": "02fd1b0b3b0cc1ff3f697126cb8d1f15334fa7de59956a40ac7ac5842b2c2554"
+      },
+      {
+        "as_of": "2025-09-24",
+        "file": "CN_600519.SH-2025-09-24.json.gz",
+        "sha256": "5d9f7534e9f785f6450b2582bea93653f23c197a88ae8d50dd19d987a6474661"
+      },
+      {
+        "as_of": "2025-10-30",
+        "file": "CN_600519.SH-2025-10-30.json.gz",
+        "sha256": "0f55ff82dc54832a7e3c2f21551a0f1166b2e7f1c618f8d15689714d3b5acc6e"
+      },
+      {
+        "as_of": "2025-11-27",
+        "file": "CN_600519.SH-2025-11-27.json.gz",
+        "sha256": "98ea8e0e5da78649fe9ea6f0a5a7aefa81216aa3034e5351eb6632c52c829ed6"
+      },
+      {
+        "as_of": "2025-12-18",
+        "file": "CN_600519.SH-2025-12-18.json.gz",
+        "sha256": "62818012691120588c44e2148c3e25effe2eeafe0186a9537b0a1b6ad479ed95"
+      },
+      {
+        "as_of": "2025-12-19",
+        "file": "CN_600519.SH-2025-12-19.json.gz",
+        "sha256": "8fff190d9c1b6c469db33520f737d46fbe47c677dacb05234ba6bd20cb2ea21c"
+      },
+      {
+        "as_of": "2025-12-22",
+        "file": "CN_600519.SH-2025-12-22.json.gz",
+        "sha256": "f588b70d6c5b35f32880bab908127dcdbe5c22fb2fc80c592994e457ea755864"
+      },
+      {
+        "as_of": "2025-12-25",
+        "file": "CN_600519.SH-2025-12-25.json.gz",
+        "sha256": "25ab913e4529a64d2baed231c737878d5b5b6ab00f910de114b04ce0dcbe2954"
+      },
+      {
+        "as_of": "2025-12-31",
+        "file": "CN_600519.SH-2025-12-31.json.gz",
+        "sha256": "848061afdb1db0f2a6c695c982f7007a1da469c5d13fd0dd636f42c13177882c"
+      }
+    ],
+    "HK:0700": [
+      {
+        "as_of": "2024-01-02",
+        "file": "HK_0700-2024-01-02.json.gz",
+        "sha256": "65ef6c71ad4ec3ae28ceb12590a33b3bfb9978959653a757d4fda9099c6adc9b"
+      },
+      {
+        "as_of": "2024-01-30",
+        "file": "HK_0700-2024-01-30.json.gz",
+        "sha256": "343a1754d5db3febedbedd96a747270cfec510b59c47124155e34cf51a0e555a"
+      },
+      {
+        "as_of": "2024-02-29",
+        "file": "HK_0700-2024-02-29.json.gz",
+        "sha256": "58e09374f5394d905a121c5d29bd897d03a2560b03af620f33aecb43ff519b82"
+      },
+      {
+        "as_of": "2024-03-28",
+        "file": "HK_0700-2024-03-28.json.gz",
+        "sha256": "0f22e4d9d7e74704d94e06235de58a8d37a1b04ae009421b956585c48bfef496"
+      },
+      {
+        "as_of": "2024-04-30",
+        "file": "HK_0700-2024-04-30.json.gz",
+        "sha256": "5a7dfd99f6ff7f3b29e03caee500bb7a7f34b29a940c150d3f355caa2c46411f"
+      },
+      {
+        "as_of": "2024-05-16",
+        "file": "HK_0700-2024-05-16.json.gz",
+        "sha256": "58490c4b977be2ad76ac81e899c4f238c26b3fd6e81aa7b911384c392ae4876e"
+      },
+      {
+        "as_of": "2024-05-17",
+        "file": "HK_0700-2024-05-17.json.gz",
+        "sha256": "ff7b562b31a464edc0f65d67a79c1f76dd60bb8475ee302efb2473bc683fd97d"
+      },
+      {
+        "as_of": "2024-05-20",
+        "file": "HK_0700-2024-05-20.json.gz",
+        "sha256": "7b2231fa363a0ac56c64f4d07b7917f204e7411b6da633120215427287a46b1e"
+      },
+      {
+        "as_of": "2024-05-30",
+        "file": "HK_0700-2024-05-30.json.gz",
+        "sha256": "6742df027bc11a7378e2cffe492e8f436fc0e1d3b868082296d98aa5c0306716"
+      },
+      {
+        "as_of": "2024-06-28",
+        "file": "HK_0700-2024-06-28.json.gz",
+        "sha256": "8612ce64bc843f5fc4fdc49eb1d4f41b743486f8a2163fb37378ce04fbf91676"
+      },
+      {
+        "as_of": "2024-07-29",
+        "file": "HK_0700-2024-07-29.json.gz",
+        "sha256": "bb29e26c975180657ca2a53ab6cafff67941951490e5f2ef4b0cf5d8e95d51c1"
+      },
+      {
+        "as_of": "2024-08-26",
+        "file": "HK_0700-2024-08-26.json.gz",
+        "sha256": "e5a2f3e2703ed9176c9462315ca4f42634f88c1aaee2ec13732f790428186969"
+      },
+      {
+        "as_of": "2024-09-25",
+        "file": "HK_0700-2024-09-25.json.gz",
+        "sha256": "c25d7b5c985d01557f3a7b4d3e8de8aeb67169c2ec4f7eb3f9437f9434f10430"
+      },
+      {
+        "as_of": "2024-10-25",
+        "file": "HK_0700-2024-10-25.json.gz",
+        "sha256": "d69783328f8862a13f75da938b2a5142fcf6e58919d7e816a981d314df52e0f4"
+      },
+      {
+        "as_of": "2024-11-22",
+        "file": "HK_0700-2024-11-22.json.gz",
+        "sha256": "584b4487cfd57a321562977c99e538dfe0e03c3b8988248f61dc71ab936ba649"
+      },
+      {
+        "as_of": "2024-12-20",
+        "file": "HK_0700-2024-12-20.json.gz",
+        "sha256": "0fcbee16951a0307120243a6ff4f347e9cc32eb855451d39cd80e231f56bee87"
+      },
+      {
+        "as_of": "2025-01-22",
+        "file": "HK_0700-2025-01-22.json.gz",
+        "sha256": "341e657b86ef5c603a1a84cfa6f9bb4ad4a0ecc7ca17855a2f0b3440e91158c3"
+      },
+      {
+        "as_of": "2025-02-24",
+        "file": "HK_0700-2025-02-24.json.gz",
+        "sha256": "b34ab86f6d62869772afd5b7083219e42b12510eea1d018a3cf7ad497315b443"
+      },
+      {
+        "as_of": "2025-03-24",
+        "file": "HK_0700-2025-03-24.json.gz",
+        "sha256": "b5262e4d480ac5b97f1054f3808f552b835c24fc071267a8651319389362cab2"
+      },
+      {
+        "as_of": "2025-04-24",
+        "file": "HK_0700-2025-04-24.json.gz",
+        "sha256": "dd4b4a9e9dd750051759cb161286f4f6dbfd0bc9103304f47c635a2922fced61"
+      },
+      {
+        "as_of": "2025-05-15",
+        "file": "HK_0700-2025-05-15.json.gz",
+        "sha256": "1ee289fd69d8657272d2b0145ca93d5c53003240e51d7b059a4773b92c76d26f"
+      },
+      {
+        "as_of": "2025-05-16",
+        "file": "HK_0700-2025-05-16.json.gz",
+        "sha256": "d661dd5e7b95149755b23c9401abd9a0153cfb659218b2cb45da1ef8208bb780"
+      },
+      {
+        "as_of": "2025-05-19",
+        "file": "HK_0700-2025-05-19.json.gz",
+        "sha256": "e9c165602553c8d1f0dd4b797758ac01b415e6c7c747f98b9ebe12d0ebd24882"
+      },
+      {
+        "as_of": "2025-05-26",
+        "file": "HK_0700-2025-05-26.json.gz",
+        "sha256": "075e8ee4ceaea42fe8f5c56cc0f7b5ba27ac2f7555359c022f0a841dbf2e39b9"
+      },
+      {
+        "as_of": "2025-06-23",
+        "file": "HK_0700-2025-06-23.json.gz",
+        "sha256": "3c8ff5d11482be9db17fbdb4b0b0750595d5f40a9700d71ce6c75c679167e0b8"
+      },
+      {
+        "as_of": "2025-07-22",
+        "file": "HK_0700-2025-07-22.json.gz",
+        "sha256": "262b336a9280079a06e04767bd715c673473fc44cea2206ed6b243671ca5e56c"
+      },
+      {
+        "as_of": "2025-08-12",
+        "file": "HK_0700-2025-08-12.json.gz",
+        "sha256": "24a7d99873d5dbce31c74d7aff405b65f305d0deed07d63ef70b32e87b5959ca"
+      },
+      {
+        "as_of": "2025-08-13",
+        "file": "HK_0700-2025-08-13.json.gz",
+        "sha256": "fe71262afef77c97d2eb974119af5fa98d511b1ae9880cbf5f8214d63ce7b2d5"
+      },
+      {
+        "as_of": "2025-08-14",
+        "file": "HK_0700-2025-08-14.json.gz",
+        "sha256": "f12df1b251c22712d5830c595a98e7274a2e7e0645aa0fa5633161e9db8f5bd0"
+      },
+      {
+        "as_of": "2025-08-19",
+        "file": "HK_0700-2025-08-19.json.gz",
+        "sha256": "90138d8ba3bdaa5e0924cf9fd8eb489a16efcdbca74700a329b8140ac90dec61"
+      },
+      {
+        "as_of": "2025-09-16",
+        "file": "HK_0700-2025-09-16.json.gz",
+        "sha256": "d4a765cb5c028278c7ef9246882628debe4d763d7ddcd7bd250c0d1531720dfe"
+      },
+      {
+        "as_of": "2025-10-16",
+        "file": "HK_0700-2025-10-16.json.gz",
+        "sha256": "4ddc619febb8e8c53a0d761e93aa50b22c44c9ff5875371fc6735758ed6eb026"
+      },
+      {
+        "as_of": "2025-11-12",
+        "file": "HK_0700-2025-11-12.json.gz",
+        "sha256": "570e22b9f944da8675e8983ae3784a84fce3a47627fda441e45748a9a87464c4"
+      },
+      {
+        "as_of": "2025-11-13",
+        "file": "HK_0700-2025-11-13.json.gz",
+        "sha256": "ab82ccd17944c8b952feebe1876996e5428ed58db8350f61be967f7eb1f6210a"
+      },
+      {
+        "as_of": "2025-11-14",
+        "file": "HK_0700-2025-11-14.json.gz",
+        "sha256": "3f4c91db11685c7194b260bd641666fc3ed184a963f3401bb7b484bfa2028597"
+      },
+      {
+        "as_of": "2025-12-12",
+        "file": "HK_0700-2025-12-12.json.gz",
+        "sha256": "0ccb241caad3b266f2ac08c1718e4e07ecdcba89005563eefd63200ab92ff121"
+      },
+      {
+        "as_of": "2025-12-31",
+        "file": "HK_0700-2025-12-31.json.gz",
+        "sha256": "290f7212601d90ac3e13ccc336741ec8134f2fb9abe80f27e4901cf9c20f6322"
+      }
+    ],
+    "IDX:CSI300": [
+      {
+        "as_of": "2024-01-02",
+        "file": "IDX_CSI300-2024-01-02.json.gz",
+        "sha256": "3de7604e198ca105c694e41a971061ed8f799e1327cf0399e65870d1ec001c7d"
+      },
+      {
+        "as_of": "2024-01-30",
+        "file": "IDX_CSI300-2024-01-30.json.gz",
+        "sha256": "7ff523a7a228d4674247e72522e293003d7876743fa42562bf1695b29dfb758c"
+      },
+      {
+        "as_of": "2024-03-06",
+        "file": "IDX_CSI300-2024-03-06.json.gz",
+        "sha256": "a5a879e99cf2df079147138797c1b859b15017e7ac393f289a55447dfa3fca9b"
+      },
+      {
+        "as_of": "2024-04-03",
+        "file": "IDX_CSI300-2024-04-03.json.gz",
+        "sha256": "f28fad5613f50d39ad531012125bb7c3342deb1d60183e13fd749f05973ad742"
+      },
+      {
+        "as_of": "2024-05-08",
+        "file": "IDX_CSI300-2024-05-08.json.gz",
+        "sha256": "d4af413b963cd173e972c985cdea6e66296056a5b17918ff544d44b5b2800033"
+      },
+      {
+        "as_of": "2024-06-05",
+        "file": "IDX_CSI300-2024-06-05.json.gz",
+        "sha256": "61fa8d89d5736e837e79aed868283e4c955bfe31c077e3dd9902023f79bd5af1"
+      },
+      {
+        "as_of": "2024-07-04",
+        "file": "IDX_CSI300-2024-07-04.json.gz",
+        "sha256": "881cbb94045f8db07705a7bdcf05ac12f03d5d9393006efb32b2ea0714cd556c"
+      },
+      {
+        "as_of": "2024-08-01",
+        "file": "IDX_CSI300-2024-08-01.json.gz",
+        "sha256": "07fde433f9d0e51945a39580db4183f354beca4eac615ec8719c778ed09ac656"
+      },
+      {
+        "as_of": "2024-08-29",
+        "file": "IDX_CSI300-2024-08-29.json.gz",
+        "sha256": "e5747b88ddd88074dc8176cbe3d1831cce79b334ecc0bf773b45828f7dabfd90"
+      },
+      {
+        "as_of": "2024-09-30",
+        "file": "IDX_CSI300-2024-09-30.json.gz",
+        "sha256": "48883d43621158ec5377310cb5b77b13f3464d736bc3261b31bee8be3c5fedc5"
+      },
+      {
+        "as_of": "2024-11-04",
+        "file": "IDX_CSI300-2024-11-04.json.gz",
+        "sha256": "14c7bb9d22a11871068f01934d3fa9b88a735ae84165f49f0c42fe06f3f58c08"
+      },
+      {
+        "as_of": "2024-12-02",
+        "file": "IDX_CSI300-2024-12-02.json.gz",
+        "sha256": "21c5cb188f1262c04b3cc1429ca6a5febfc426fe29b8a0a8b851debe6d379d20"
+      },
+      {
+        "as_of": "2024-12-30",
+        "file": "IDX_CSI300-2024-12-30.json.gz",
+        "sha256": "00e890a6035f2361e87614ce73db0c75f49bbef17b4ad3652fa213524a3e9bf5"
+      },
+      {
+        "as_of": "2025-02-05",
+        "file": "IDX_CSI300-2025-02-05.json.gz",
+        "sha256": "806f8c64a8285b079090c5ab1ee7063ae977d27d847e8787144136e449497046"
+      },
+      {
+        "as_of": "2025-03-05",
+        "file": "IDX_CSI300-2025-03-05.json.gz",
+        "sha256": "fc39b835cba2e2dc96391ea18f0d852eec0de3151b4c58be002c5df4b266cec1"
+      },
+      {
+        "as_of": "2025-04-02",
+        "file": "IDX_CSI300-2025-04-02.json.gz",
+        "sha256": "dc4535f2a73e69f8536ff86c725405cadd450bceb94274a6bfda3bd1755ac30c"
+      },
+      {
+        "as_of": "2025-05-06",
+        "file": "IDX_CSI300-2025-05-06.json.gz",
+        "sha256": "6120ee75baf5c2a3bb521c4f79d5467eed47270eb44d20242fd15f3a891e8935"
+      },
+      {
+        "as_of": "2025-06-04",
+        "file": "IDX_CSI300-2025-06-04.json.gz",
+        "sha256": "50e7311f5949deae4bce9ac16b189648bff4f5623d4156aa9d2dcc34eac04404"
+      },
+      {
+        "as_of": "2025-07-02",
+        "file": "IDX_CSI300-2025-07-02.json.gz",
+        "sha256": "14c55e3a39f0e65fd1ae88885f6a2aa23464e449336bfee33a080759ee350b77"
+      },
+      {
+        "as_of": "2025-07-30",
+        "file": "IDX_CSI300-2025-07-30.json.gz",
+        "sha256": "3209c9adbb0a7c72ad6655341a647bc5e05231e0866f9aad75074ef09d727ffe"
+      },
+      {
+        "as_of": "2025-08-27",
+        "file": "IDX_CSI300-2025-08-27.json.gz",
+        "sha256": "9ef775a25a0aca7ea2f556a6413cd68e0d999cb8b7330e9b49f5fc9073a3b468"
+      },
+      {
+        "as_of": "2025-09-24",
+        "file": "IDX_CSI300-2025-09-24.json.gz",
+        "sha256": "afd117a951193568c07c9b726fb01f7714be7e2eddbaea1c2d11818e81144b54"
+      },
+      {
+        "as_of": "2025-10-30",
+        "file": "IDX_CSI300-2025-10-30.json.gz",
+        "sha256": "00dadb8e38e31d6788b001b0ef66916100ceaf8a4bcc74f3a8ac63d653650546"
+      },
+      {
+        "as_of": "2025-11-27",
+        "file": "IDX_CSI300-2025-11-27.json.gz",
+        "sha256": "62f3c7144ffa35cf7f532f79251cdb3b36444e749eecf1858015be67bdc827c4"
+      },
+      {
+        "as_of": "2025-12-25",
+        "file": "IDX_CSI300-2025-12-25.json.gz",
+        "sha256": "8d0c2a7ff7ded8f4bb5d30f45947ab64223f17e18585ac5adfeb7a2466b51353"
+      },
+      {
+        "as_of": "2025-12-31",
+        "file": "IDX_CSI300-2025-12-31.json.gz",
+        "sha256": "ec166a32cc9f382e8515a7476c89bcac3852afacd167f5d29e828435155a2b0b"
+      }
+    ],
+    "IDX:HSI": [
+      {
+        "as_of": "2024-01-02",
+        "file": "IDX_HSI-2024-01-02.json.gz",
+        "sha256": "7c7bafb5d024fa8098a9e8f12bce520e2327d866e3f773a3e237449b80634095"
+      },
+      {
+        "as_of": "2024-01-30",
+        "file": "IDX_HSI-2024-01-30.json.gz",
+        "sha256": "9904ffa2e1839296a2c18ab0b62502c5b32f910282cac45e512ab8dd835a74f9"
+      },
+      {
+        "as_of": "2024-02-29",
+        "file": "IDX_HSI-2024-02-29.json.gz",
+        "sha256": "dd118c8781f91665f6cf9bf3c065575d888d64631a3a1eb3e13bc0fbf9a397e1"
+      },
+      {
+        "as_of": "2024-03-28",
+        "file": "IDX_HSI-2024-03-28.json.gz",
+        "sha256": "eab2c770a52eb617ea5074569b985f96c93941cb6817b27a9742be63deafe02d"
+      },
+      {
+        "as_of": "2024-04-30",
+        "file": "IDX_HSI-2024-04-30.json.gz",
+        "sha256": "306c3dd047b9d314b290be592cbe0db16f70520c079637a8593f3b97dc4702af"
+      },
+      {
+        "as_of": "2024-05-30",
+        "file": "IDX_HSI-2024-05-30.json.gz",
+        "sha256": "52e101355562d718731f4ba8c5a1c0698ca2c18210a69b42681af03eba3e12d8"
+      },
+      {
+        "as_of": "2024-06-28",
+        "file": "IDX_HSI-2024-06-28.json.gz",
+        "sha256": "5d67c061a44273966e20edbf16e548a30fb475a664d732e40399a0fdca45c98b"
+      },
+      {
+        "as_of": "2024-07-29",
+        "file": "IDX_HSI-2024-07-29.json.gz",
+        "sha256": "1ef330d884ce50ff41a5c66d37616aa222e5f8f2e4f6e1e225291b1bf70181e3"
+      },
+      {
+        "as_of": "2024-08-26",
+        "file": "IDX_HSI-2024-08-26.json.gz",
+        "sha256": "78011dc48155a00c991abe3f52489dd70b1a75096040864148f19c676fb8bba7"
+      },
+      {
+        "as_of": "2024-09-25",
+        "file": "IDX_HSI-2024-09-25.json.gz",
+        "sha256": "4181de4c9a2ad1c33080331ca4cdea7ee5266d0ef1ec09bc13bcba0a20038408"
+      },
+      {
+        "as_of": "2024-10-25",
+        "file": "IDX_HSI-2024-10-25.json.gz",
+        "sha256": "64d4ac08167c3d9dd581776b011b097fea1813b2ca817f7f2b767215573f9292"
+      },
+      {
+        "as_of": "2024-11-22",
+        "file": "IDX_HSI-2024-11-22.json.gz",
+        "sha256": "d75954fbf8e31442c428a101ecce4113d8115fc0527080c8666ed4ecf38da336"
+      },
+      {
+        "as_of": "2024-12-20",
+        "file": "IDX_HSI-2024-12-20.json.gz",
+        "sha256": "3d3f153a7747ba3a9e8050ad73304b9125f24587400c940e649d4d26b0071542"
+      },
+      {
+        "as_of": "2025-01-22",
+        "file": "IDX_HSI-2025-01-22.json.gz",
+        "sha256": "d8c0bc0521ebe6b74df0511dad98211f3e02b2d7b04c0cccdac13c7718d7b265"
+      },
+      {
+        "as_of": "2025-02-24",
+        "file": "IDX_HSI-2025-02-24.json.gz",
+        "sha256": "1ff4ab0ac163334e9845abf7c9234ba8ba805853e8ae7c5a675865b666d09af3"
+      },
+      {
+        "as_of": "2025-03-24",
+        "file": "IDX_HSI-2025-03-24.json.gz",
+        "sha256": "4dd7b036c7317ff6b7060813c645ae61638df67c0b2840a4a9517dc4c281fd25"
+      },
+      {
+        "as_of": "2025-04-24",
+        "file": "IDX_HSI-2025-04-24.json.gz",
+        "sha256": "d87ca681971e4e537c4fe35d5453e64fada6a292ece9bcac95d271fc0356c414"
+      },
+      {
+        "as_of": "2025-05-26",
+        "file": "IDX_HSI-2025-05-26.json.gz",
+        "sha256": "9c8812fe7930e9a0ce8579c8f86bfa4c57988156f21ffd57d2436cfa073563bb"
+      },
+      {
+        "as_of": "2025-06-23",
+        "file": "IDX_HSI-2025-06-23.json.gz",
+        "sha256": "d877301960cf77463c06a5e91d0c280d3c1a0160658bef8d84eb52be68a7f613"
+      },
+      {
+        "as_of": "2025-07-22",
+        "file": "IDX_HSI-2025-07-22.json.gz",
+        "sha256": "953bc6f8694f2c6cf1d00de442c7731c9f6cec82b924b0f959d7cf9ebff819c2"
+      },
+      {
+        "as_of": "2025-08-19",
+        "file": "IDX_HSI-2025-08-19.json.gz",
+        "sha256": "1167b7944196373790bfcdebeb7629b9e55710c87dbcba7ce8028c3dd641e45a"
+      },
+      {
+        "as_of": "2025-09-16",
+        "file": "IDX_HSI-2025-09-16.json.gz",
+        "sha256": "fb830cfc62d317c727624b30437fcb4db357168e96ee376d87d4fa5ab949f49f"
+      },
+      {
+        "as_of": "2025-10-16",
+        "file": "IDX_HSI-2025-10-16.json.gz",
+        "sha256": "a5f632b4e556e66f36d1abdff22c8b2e6f67781e586f827167eab059e7219af0"
+      },
+      {
+        "as_of": "2025-11-14",
+        "file": "IDX_HSI-2025-11-14.json.gz",
+        "sha256": "be7deaad47fbfdbcbf51aca4b7b1af5c0f886db791db7d045d37fb32bd1fd509"
+      },
+      {
+        "as_of": "2025-12-12",
+        "file": "IDX_HSI-2025-12-12.json.gz",
+        "sha256": "f0a9c3bf033a99f4dbc04c9e3aef3ff03c7bad508fd4856993606a6377d222ab"
+      },
+      {
+        "as_of": "2025-12-31",
+        "file": "IDX_HSI-2025-12-31.json.gz",
+        "sha256": "6c6995586354e1fb169348bc705e4f552830564ee15361659baef7691957b8d2"
+      }
+    ],
+    "IDX:SPX": [
+      {
+        "as_of": "2024-01-02",
+        "file": "IDX_SPX-2024-01-02.json.gz",
+        "sha256": "ed20bb4e145f67d9bb962dcfd07a6026617ee4646873dee38255036ab276506a"
+      },
+      {
+        "as_of": "2024-01-31",
+        "file": "IDX_SPX-2024-01-31.json.gz",
+        "sha256": "f23d7ac56ddf33711531f6cd1745f2e35a4c8ac0bc9d5a5305f684f1bbce424f"
+      },
+      {
+        "as_of": "2024-02-29",
+        "file": "IDX_SPX-2024-02-29.json.gz",
+        "sha256": "6a049c3307cf4a518ff430c9d83731c391fdfda88a8f5c72c926a961eb113dc7"
+      },
+      {
+        "as_of": "2024-03-28",
+        "file": "IDX_SPX-2024-03-28.json.gz",
+        "sha256": "51e17b9d9b7e7b22fa15bfd4225399bcd7f480f6cdce55601b336f7f767ca567"
+      },
+      {
+        "as_of": "2024-04-26",
+        "file": "IDX_SPX-2024-04-26.json.gz",
+        "sha256": "93dd4da2ca40b26fd613f4ab0c6be77b09fb7ff6e53f41be682328fbcf4a66e0"
+      },
+      {
+        "as_of": "2024-05-24",
+        "file": "IDX_SPX-2024-05-24.json.gz",
+        "sha256": "d4aad4a3c7caa3e4aca5f8615223fde8e0cf6c37d32dd14335e8cd45fb64bb19"
+      },
+      {
+        "as_of": "2024-06-25",
+        "file": "IDX_SPX-2024-06-25.json.gz",
+        "sha256": "c419a5231f224d23180215e490d9a3b7675f0274994d3c328a9f2a8fc58e37d5"
+      },
+      {
+        "as_of": "2024-07-24",
+        "file": "IDX_SPX-2024-07-24.json.gz",
+        "sha256": "0c8be2b64e4c778516a02c6f755e8eedf121b67103ab5162b514d857417edcc3"
+      },
+      {
+        "as_of": "2024-08-21",
+        "file": "IDX_SPX-2024-08-21.json.gz",
+        "sha256": "3420a2d99dc197af6889895bbe1b017615f5e58191851c4688296ddb934615d4"
+      },
+      {
+        "as_of": "2024-09-19",
+        "file": "IDX_SPX-2024-09-19.json.gz",
+        "sha256": "b5fd2aab32abfcad66233caa79961168d0ee623e32a9348548770574f18dc762"
+      },
+      {
+        "as_of": "2024-10-17",
+        "file": "IDX_SPX-2024-10-17.json.gz",
+        "sha256": "b92a7d9f8e48b6f973c6058c101bd7d20b86dc02ea8e13e1bfc5fa408e28cea6"
+      },
+      {
+        "as_of": "2024-11-14",
+        "file": "IDX_SPX-2024-11-14.json.gz",
+        "sha256": "a4ff6a4b86a5274f6139a4742b134e2c276cca852078d8aaa729a413c7f16f13"
+      },
+      {
+        "as_of": "2024-12-13",
+        "file": "IDX_SPX-2024-12-13.json.gz",
+        "sha256": "1e9b1370a73260333968fa4278c627c55a9f147f8ac4dbc5a15d3d2ddf4a9b4a"
+      },
+      {
+        "as_of": "2025-01-15",
+        "file": "IDX_SPX-2025-01-15.json.gz",
+        "sha256": "ba94cb313e7a665d30eed7bf796728bce0ea19dfd771426ecfc3959e83307aab"
+      },
+      {
+        "as_of": "2025-02-13",
+        "file": "IDX_SPX-2025-02-13.json.gz",
+        "sha256": "e1a9a7e2ee5e51bda3bf04fe3f11320284da5618b8c6b8b490f3f7c411255b72"
+      },
+      {
+        "as_of": "2025-03-14",
+        "file": "IDX_SPX-2025-03-14.json.gz",
+        "sha256": "6c2cd9bf4fe1daeea7af3d68a9209e8de010575b04f41fd7be039598c9d2d7a8"
+      },
+      {
+        "as_of": "2025-04-11",
+        "file": "IDX_SPX-2025-04-11.json.gz",
+        "sha256": "cc66538f91648f177903686ba03a81b5c2356485b5116de3229329932c038894"
+      },
+      {
+        "as_of": "2025-05-12",
+        "file": "IDX_SPX-2025-05-12.json.gz",
+        "sha256": "091eca2ab6446b378c249b921515e7b9d78d577f0e174066b5ac9ba3a5822dc6"
+      },
+      {
+        "as_of": "2025-06-10",
+        "file": "IDX_SPX-2025-06-10.json.gz",
+        "sha256": "c3fa470f15a61948f78fe2f5803add75f681553e5d445258074402a9489674c3"
+      },
+      {
+        "as_of": "2025-07-10",
+        "file": "IDX_SPX-2025-07-10.json.gz",
+        "sha256": "c80cc98ae62e79bb95cbd1810741f8ca43d67c55c2728e0da3041878a8b909ce"
+      },
+      {
+        "as_of": "2025-08-07",
+        "file": "IDX_SPX-2025-08-07.json.gz",
+        "sha256": "11f3a23fbb0dc546122d456f707f36c3dd3007d1e43d3d04c2be38a3ebf701fd"
+      },
+      {
+        "as_of": "2025-09-05",
+        "file": "IDX_SPX-2025-09-05.json.gz",
+        "sha256": "ce8e07f27b297e8e9a56902154b23e1edeeeb72a929b4a738e815e71b89af1ff"
+      },
+      {
+        "as_of": "2025-10-03",
+        "file": "IDX_SPX-2025-10-03.json.gz",
+        "sha256": "163c7f899bcbcf8a1826ba331318bdd4d6491e246595048fe5aa9bc436eb4f53"
+      },
+      {
+        "as_of": "2025-10-31",
+        "file": "IDX_SPX-2025-10-31.json.gz",
+        "sha256": "e5623f4124dbfc8ba175e7bb3d2b9f723e4873ee040fbd39dcae58c5a171ccfa"
+      },
+      {
+        "as_of": "2025-12-01",
+        "file": "IDX_SPX-2025-12-01.json.gz",
+        "sha256": "1f0b15246b69dec6eac75891d00ad10943195a4ce7e36d7c5556b5beff05a200"
+      },
+      {
+        "as_of": "2025-12-30",
+        "file": "IDX_SPX-2025-12-30.json.gz",
+        "sha256": "3776eda31b7caa2cda0cdf81683e1b17dd1855ee07f0d256335f31775e2d28f3"
+      },
+      {
+        "as_of": "2025-12-31",
+        "file": "IDX_SPX-2025-12-31.json.gz",
+        "sha256": "8956f2978f78151b7342e3a1336efbf64562eeb8799fb5b8c785fbde0501b675"
+      }
+    ],
+    "US:NVDA": [
+      {
+        "as_of": "2024-01-02",
+        "file": "US_NVDA-2024-01-02.json.gz",
+        "sha256": "7020bb14a4b03ee86b00dbc28f75f8e8e67846257b55ca574a4f450322abb882"
+      },
+      {
+        "as_of": "2024-01-31",
+        "file": "US_NVDA-2024-01-31.json.gz",
+        "sha256": "3b56040dfb6ad93407c9f94bc74dcab7f498a9d5e4f104610d818336e1983145"
+      },
+      {
+        "as_of": "2024-02-29",
+        "file": "US_NVDA-2024-02-29.json.gz",
+        "sha256": "1abcdcc026802a1f26bc24ef4e2fcbbd323bf3f8530c6979dfb3fad927da3151"
+      },
+      {
+        "as_of": "2024-03-04",
+        "file": "US_NVDA-2024-03-04.json.gz",
+        "sha256": "1a02771aaa78591572a13d9db70595cb37a237567b99401505b0df9563405393"
+      },
+      {
+        "as_of": "2024-03-05",
+        "file": "US_NVDA-2024-03-05.json.gz",
+        "sha256": "dcf7f3e6e193511d3247198937bb2f530b0cdabd1582b5579bb18861a47ef0fe"
+      },
+      {
+        "as_of": "2024-03-06",
+        "file": "US_NVDA-2024-03-06.json.gz",
+        "sha256": "5ab611ef0d6ce0a84a72cabab3926e092be88b76ce64df025336fbab3598536d"
+      },
+      {
+        "as_of": "2024-03-28",
+        "file": "US_NVDA-2024-03-28.json.gz",
+        "sha256": "f0e9c99fe507a76bc73f251af71dbf0b6a1be4dd6df6268fa980806797c7d7d1"
+      },
+      {
+        "as_of": "2024-04-26",
+        "file": "US_NVDA-2024-04-26.json.gz",
+        "sha256": "bf90c03e540ea7059f4de862addeae489ad188cd9f85924f3f8ba91be929ea32"
+      },
+      {
+        "as_of": "2024-05-24",
+        "file": "US_NVDA-2024-05-24.json.gz",
+        "sha256": "998de64469043fff190c3b40b362a7fcb55be956dfd6c848d7e98e9577eed66c"
+      },
+      {
+        "as_of": "2024-06-10",
+        "file": "US_NVDA-2024-06-10.json.gz",
+        "sha256": "e4aa624d91c88b6394a457ce4996a7b06ec6e5618a827e6b770d25742eb4dfbe"
+      },
+      {
+        "as_of": "2024-06-11",
+        "file": "US_NVDA-2024-06-11.json.gz",
+        "sha256": "1a8bef65e2357edd636667bddfe66658e851c6aad1ce0f8c63f2482153124aa4"
+      },
+      {
+        "as_of": "2024-06-12",
+        "file": "US_NVDA-2024-06-12.json.gz",
+        "sha256": "366314523e28fd2595a77da906873b1e2ceb6bb2731226107cfebd8161136150"
+      },
+      {
+        "as_of": "2024-06-25",
+        "file": "US_NVDA-2024-06-25.json.gz",
+        "sha256": "b92ca54fdbabb684d893cda60e9a6996d7ab6cb8d4aab9ced6e3a3730cdf036a"
+      },
+      {
+        "as_of": "2024-07-24",
+        "file": "US_NVDA-2024-07-24.json.gz",
+        "sha256": "12d8b63105ca741a1f8df592ccf155cb5ef94bfc0ff9c71f7647282a61b700c8"
+      },
+      {
+        "as_of": "2024-08-21",
+        "file": "US_NVDA-2024-08-21.json.gz",
+        "sha256": "03d794887ff8c720d4f36e5ef1c22b7a03b574d524b3c436fd3ef4800fd4b19f"
+      },
+      {
+        "as_of": "2024-09-11",
+        "file": "US_NVDA-2024-09-11.json.gz",
+        "sha256": "32867349882250520c4c5f88b16669be9f3b63676cd6cccf8cf8e209d5eadda0"
+      },
+      {
+        "as_of": "2024-09-12",
+        "file": "US_NVDA-2024-09-12.json.gz",
+        "sha256": "9426d912fbed7cd927254124923b541bc0e109e77a3f23a2a2d35241f4e77d1a"
+      },
+      {
+        "as_of": "2024-09-13",
+        "file": "US_NVDA-2024-09-13.json.gz",
+        "sha256": "158830c9b71a23b85f3c6ee85edcdad0bc3efc0b3c517c892f22e448517b85d5"
+      },
+      {
+        "as_of": "2024-09-19",
+        "file": "US_NVDA-2024-09-19.json.gz",
+        "sha256": "dfb0fc6ec90c1cc9192b5be0f2bebbcd9eda3551a8241e078ad130bb6d9fa7bd"
+      },
+      {
+        "as_of": "2024-10-17",
+        "file": "US_NVDA-2024-10-17.json.gz",
+        "sha256": "3da8ad176625c0669fdd897e18a591c0ede8828fa10d4f6ceb7187d4c687df48"
+      },
+      {
+        "as_of": "2024-11-14",
+        "file": "US_NVDA-2024-11-14.json.gz",
+        "sha256": "bb922923ca0db5b50cb2aff40bf35e966f934bf76db81f3dabc712eb791ea26b"
+      },
+      {
+        "as_of": "2024-12-04",
+        "file": "US_NVDA-2024-12-04.json.gz",
+        "sha256": "e9095d809ea6b30e18b7fc364aee20cd67c9db785127a99fe702ee8bf079f118"
+      },
+      {
+        "as_of": "2024-12-05",
+        "file": "US_NVDA-2024-12-05.json.gz",
+        "sha256": "b6e9b8bdaa8029d97943921c02c1946350aa472e0e41eee6af2cc3c073f52be0"
+      },
+      {
+        "as_of": "2024-12-06",
+        "file": "US_NVDA-2024-12-06.json.gz",
+        "sha256": "29d01e84a7b4cc67ac47c8fa8c3d1f315edfd4db87ab27b9d58661bc80c655bd"
+      },
+      {
+        "as_of": "2024-12-13",
+        "file": "US_NVDA-2024-12-13.json.gz",
+        "sha256": "bf79703effb18c709c75df6ac70bb26332e45865f3d30f58774be8466aec1c5e"
+      },
+      {
+        "as_of": "2025-01-15",
+        "file": "US_NVDA-2025-01-15.json.gz",
+        "sha256": "352cb14b94d2278e18eaf5924a8aed9ea7dda03bb896d1116cbf5cb3d44aa55d"
+      },
+      {
+        "as_of": "2025-02-13",
+        "file": "US_NVDA-2025-02-13.json.gz",
+        "sha256": "259f22cd1ff872846f7849a713cb70e19f30cc2e079bd126ce5853cda9641efd"
+      },
+      {
+        "as_of": "2025-03-11",
+        "file": "US_NVDA-2025-03-11.json.gz",
+        "sha256": "279ccbd25291187e7e65d1d6a5a346aa00a761c92b39f51d198623e93b18ba51"
+      },
+      {
+        "as_of": "2025-03-12",
+        "file": "US_NVDA-2025-03-12.json.gz",
+        "sha256": "5f661957d5476808515e9e2d18550372a49093c4a92603710d7864223fe07c19"
+      },
+      {
+        "as_of": "2025-03-13",
+        "file": "US_NVDA-2025-03-13.json.gz",
+        "sha256": "be545f318d04fad8ee8c9c3d9b9fe077fdd4614a917a041474acb9db186c51a5"
+      },
+      {
+        "as_of": "2025-03-14",
+        "file": "US_NVDA-2025-03-14.json.gz",
+        "sha256": "04235eb4f25214115b9edecf7221ac8295ec3420b380a6ec700fcd076c5c18a9"
+      },
+      {
+        "as_of": "2025-04-11",
+        "file": "US_NVDA-2025-04-11.json.gz",
+        "sha256": "f2f3623d523159128749c620a794344432be325034a646544e814f14ac32cfe3"
+      },
+      {
+        "as_of": "2025-05-12",
+        "file": "US_NVDA-2025-05-12.json.gz",
+        "sha256": "1101818a2677215306a0325d24c5dc521393e60462b3353c6fed0c5c06a9c18d"
+      },
+      {
+        "as_of": "2025-06-10",
+        "file": "US_NVDA-2025-06-10.json.gz",
+        "sha256": "f24f9dec0f174ae3ce677c589d0d52f5ab9631e6ca461900e8522a2a508c168b"
+      },
+      {
+        "as_of": "2025-06-11",
+        "file": "US_NVDA-2025-06-11.json.gz",
+        "sha256": "d1e6ef8016cc0c7e180f836feac38a715a01b16e272e781e0cb3b69a771d49e8"
+      },
+      {
+        "as_of": "2025-06-12",
+        "file": "US_NVDA-2025-06-12.json.gz",
+        "sha256": "25c2ab294d1c74c0a63b4789d4e663b93657d8202d7ffd3e787e8e66c92e3529"
+      },
+      {
+        "as_of": "2025-07-10",
+        "file": "US_NVDA-2025-07-10.json.gz",
+        "sha256": "0bc2029f86f588751d8c312ce0967a85236167603245944b8b8722fbecaafa10"
+      },
+      {
+        "as_of": "2025-08-07",
+        "file": "US_NVDA-2025-08-07.json.gz",
+        "sha256": "4d1311ac5c55d20b73aec88c36e09bd17e6352d3881f321cda088c3bbfac1811"
+      },
+      {
+        "as_of": "2025-08-26",
+        "file": "US_NVDA-2025-08-26.json.gz",
+        "sha256": "cae64effe1ea78e6eec8c17ea2936b7e04544a9744d5e9ad98f9bd091d3cf2a2"
+      },
+      {
+        "as_of": "2025-08-27",
+        "file": "US_NVDA-2025-08-27.json.gz",
+        "sha256": "6556b89051496310273ca0367cfa02b7656a8b1f017ba62d014a683afdfb301f"
+      },
+      {
+        "as_of": "2025-08-28",
+        "file": "US_NVDA-2025-08-28.json.gz",
+        "sha256": "bf3852b1115e369fce9204ab5c734fca336cc7e336c684aa878a58cd22e2881a"
+      },
+      {
+        "as_of": "2025-09-05",
+        "file": "US_NVDA-2025-09-05.json.gz",
+        "sha256": "83aa7955180c4a13b41ca3d1c22a2aabefa3feaa2346d3954a2765542bc2343a"
+      },
+      {
+        "as_of": "2025-09-10",
+        "file": "US_NVDA-2025-09-10.json.gz",
+        "sha256": "7f3db53686f2bc8fc01dea2db754cc8437d6f456c8c74d8fdf618c35f9b0b3eb"
+      },
+      {
+        "as_of": "2025-09-11",
+        "file": "US_NVDA-2025-09-11.json.gz",
+        "sha256": "39dfee9779bdd34c1edfbdf0f7a6fdcda3db573c24aeea3754ad8f66d9555daa"
+      },
+      {
+        "as_of": "2025-09-12",
+        "file": "US_NVDA-2025-09-12.json.gz",
+        "sha256": "9a30f7114d027ec112c9b066062e50b3c1f5ffe0e4253925e5acdcccdf70d744"
+      },
+      {
+        "as_of": "2025-10-03",
+        "file": "US_NVDA-2025-10-03.json.gz",
+        "sha256": "bc0bd689f49b2674f0a2ec308059b7ab5bb47bbbcbfa4a1fd0a34c11e7260f8a"
+      },
+      {
+        "as_of": "2025-10-31",
+        "file": "US_NVDA-2025-10-31.json.gz",
+        "sha256": "ec060a3c68035b4d5921bb8d848ea57c352e549a4c90554200d612329398e3c8"
+      },
+      {
+        "as_of": "2025-11-18",
+        "file": "US_NVDA-2025-11-18.json.gz",
+        "sha256": "5c38d1d26e9ccfaf02a801ee8a07d190c065b7532dd64c033af657da25077d0c"
+      },
+      {
+        "as_of": "2025-11-19",
+        "file": "US_NVDA-2025-11-19.json.gz",
+        "sha256": "fb0f7f6b0a235429f1857aab31e087b173c2b3dad6c80d628d1953095de8ad3d"
+      },
+      {
+        "as_of": "2025-11-20",
+        "file": "US_NVDA-2025-11-20.json.gz",
+        "sha256": "47263509933ba325601ed33324b9fa3a5dc7786d41712c5a04dcde7ea839805f"
+      },
+      {
+        "as_of": "2025-12-01",
+        "file": "US_NVDA-2025-12-01.json.gz",
+        "sha256": "cb21535d0d057f7258a0fddddc2e67b7b49803f11218568a07c273cd35bccf71"
+      },
+      {
+        "as_of": "2025-12-03",
+        "file": "US_NVDA-2025-12-03.json.gz",
+        "sha256": "fd5cc520b677f5df68ba980cc77f4df0dbadd2a6832e3cb05c0a2b07da342b75"
+      },
+      {
+        "as_of": "2025-12-04",
+        "file": "US_NVDA-2025-12-04.json.gz",
+        "sha256": "41a54d2d44ec7bca9e425b225b2452b5f17253e16672b8c49d1612e9d56f828a"
+      },
+      {
+        "as_of": "2025-12-05",
+        "file": "US_NVDA-2025-12-05.json.gz",
+        "sha256": "56c0bb60dd5ce17d1eca698936285530e05061826f4f733b9624ca21308eb28a"
+      },
+      {
+        "as_of": "2025-12-30",
+        "file": "US_NVDA-2025-12-30.json.gz",
+        "sha256": "a4d84248b7832dab8176d502335eca10fd38fdfc0672aea71a94a999a7610bbd"
+      },
+      {
+        "as_of": "2025-12-31",
+        "file": "US_NVDA-2025-12-31.json.gz",
+        "sha256": "b80b59e299ab456abe83083c9b3711e0a74928134ec9ba059236aabeeef9e1dc"
+      }
+    ]
+  }
+}

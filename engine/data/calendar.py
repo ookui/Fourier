@@ -61,3 +61,23 @@ def sessions(inst, cfg, after, through):
     s = cal.sessions
     s = s[(s > pd.Timestamp(after or "1900-01-01")) & (s <= pd.Timestamp(through))]
     return [str(x.date()) for x in s]
+
+
+def calendar_warnings(cfg, today=None):
+    """Mirror the native distribution's published horizons in the development oracle."""
+    from datetime import date
+    import json
+    from engine.config import ROOT
+
+    today = today or date.today()
+    warnings = []
+    for name in dict.fromkeys(cfg["markets"].values()):
+        path = ROOT / "Resources" / "calendars" / (name + ".json")
+        if not path.is_file():
+            path = ROOT / "calendars" / (name + ".json")
+        if not path.is_file():
+            continue
+        end = date.fromisoformat(json.loads(path.read_bytes())["sessions"][-1][0])
+        if (end - today).days < cfg["sync"]["calendar_warning_days"]:
+            warnings.append(f"{name} 交易日历覆盖至 {end}，请更新日历。")
+    return warnings

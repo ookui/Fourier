@@ -10,7 +10,7 @@
 <div class="page">
 <div class="crumb"></div>
 <h1>锚定 VWAP：从一个事件起，成交的平均价落在哪里</h1>
-<p class="lead">普通均线把每天一视同仁，锚定 VWAP（AVWAP）从一个指定日期起，按成交量加权累计平均价。锚点选在财报、年内高低点这类事件上，曲线就描述“事件之后入场的这批成交”的平均价位。价格回到这条线附近时，常有人加仓或解套，它因此成为支撑或压力的参照。场景要点里，加仓要求收盘在最近财报 AVWAP 上方，跌破它记一条风控警示。</p>
+<p class="lead">锚定 VWAP（AVWAP）从一个指定日期起，按成交量加权累计平均价。普通均线把每天一视同仁，AVWAP 回答的是：自某个事件以来，市场在什么价位完成了交换，现在的价格是否还在被接受。锚点选在财报、年内高低点这类事件上，曲线就是事件之后的成交重心。它描述成交，不描述持仓，所以它不等于持有人的回本价；只有在锚点较近、累计换手较低时，两者才接近。场景要点里，加仓要求收盘在最近财报 AVWAP 上方，跌破它记一条风控警示。</p>
 
 <section>
 <h2>在图上比较几条锚线</h2>
@@ -32,9 +32,115 @@
 AVWAP  = Σ(典型价 × 成交量) ÷ Σ(成交量)，Σ 从锚点当天累加到今天
 σ      = 成交量加权的典型价标准差</div>
 <p>成交量大的日子对曲线影响大。锚点之后放量下跌，曲线会被迅速拉低；缩量上涨，曲线只缓慢抬升。成交量和价格都使用前复权数据，拆股不会让曲线跳变。</p>
+<p>每笔成交都有一个买方和一个卖方，所以 AVWAP 同时是锚点以来的平均买入价和平均卖出价。按成交量随机抽一笔锚点后的交易，其价格的期望就是 AVWAP。</p>
 <p>右表是最近财报锚点之后的前几个交易日，可以逐行核对。</p>
 </div>
 <div class="card scroll"><table id="calc"></table></div>
+</div>
+</section>
+
+<section>
+<h2>它衡量什么：成交，不是持仓</h2>
+<p>AVWAP 常被当成“事件后买入者的成本”，这需要和另外两个量区分。三个量都以筹码（每一股）为单位，不以人为单位：同一个人在锚点前后各买一次，算两批筹码，各按自己的买入价计。</p>
+<div class="three">
+<div class="card"><h3>全体持有人成本</h3><div class="formula">Σ(现存筹码 × 买入价) ÷ 流通股数</div><p class="small">此刻流通在外的每一股，按当前持有人的买入价平均，不分锚点前后。它回答：现在全部持有人平均在什么价位回本。</p></div>
+<div class="card"><h3>锚点后买入、仍持有者成本</h3><div class="formula">Σ(锚点后买入且仍在手 × 买入价)
+÷ 这部分筹码数</div><p class="small">锚点前就持有的老筹码不计；锚点后买入又卖掉的筹码也不计，那部分已归下一个买家，按下一个买家的价格算。它回答：事件后进场、至今没走的人平均在什么价位回本。</p></div>
+<div class="card"><h3>AVWAP</h3><div class="formula">Σ(锚点后每笔成交量 × 成交价)
+÷ 锚点后累计成交量</div><p class="small">记录交易，不管筹码现在在谁手里。同一股在锚点后转手三次，计三笔成交。它可以用行情数据精确算出，后两个量要知道每一股在谁手里，公开数据看不到，只能用模型估计。</p></div>
+</div>
+<div class="two" style="margin-top:16px">
+<div class="card">
+<h3>一个小例子</h3>
+<p class="small mute">流通股 100 股，锚点前全部由老持有人持有，成本 10。</p>
+<div class="scroll"><table><thead><tr><th>日期</th><th>成交价</th><th>成交</th><th>谁卖给谁</th></tr></thead><tbody>
+<tr><td>锚点日</td><td class="n">12</td><td class="n">30 股</td><td>老持有人 → A</td></tr>
+<tr><td>第 2 天</td><td class="n">14</td><td class="n">20 股</td><td>A → B</td></tr>
+<tr><td>第 3 天</td><td class="n">16</td><td class="n">10 股</td><td>老持有人 → C</td></tr>
+</tbody></table></div>
+<p class="small" style="margin:10px 0 6px">现在的持仓：老持有人 60 股（10），A 10 股（12），B 20 股（14），C 10 股（16）。</p>
+<div class="scroll"><table><thead><tr><th>指标</th><th>计算</th><th>结果</th></tr></thead><tbody>
+<tr><td>全体持有人成本</td><td>(60×10 + 10×12 + 20×14 + 10×16) ÷ 100</td><td class="n">11.6</td></tr>
+<tr><td>锚点后买入、仍持有者成本</td><td>(10×12 + 20×14 + 10×16) ÷ 40</td><td class="n">14.0</td></tr>
+<tr><td>AVWAP</td><td>(30×12 + 20×14 + 10×16) ÷ 60</td><td class="n">13.3</td></tr>
+</tbody></table></div>
+</div>
+<ul class="pts">
+<li><b>分母不同。</b>全体持有人成本除以流通股（100），仍持有者成本除以锚点后买入且留存的筹码（40），AVWAP 除以锚点后累计成交量（60）。多出的 20 股，是 A 在 12 买入、又在 14 转给 B 的那批。</li>
+<li><b>AVWAP 与仍持有者成本只差在一件事：锚点后买入的筹码，在锚点后又被卖出。</b>如果锚点后每一股只换手一次，都是老持有人卖给新买家，两者完全相等。例子中 A 的 20 股被转卖，AVWAP 多算了一笔 12 的成交，所以 13.3 低于 14.0。转卖越多，偏离越大；偏离方向取决于被转卖的是哪个价位的筹码。</li>
+<li><b>仍持有者成本与全体持有人成本差在老筹码。</b>60 股成本 10 的老筹码把全体持有人成本拉到 11.6。他们锚点后没有交易，AVWAP 完全不反映。</li>
+<li><b>能否观测不同。</b>AVWAP 是能精确算出来的量；后两者只能估计，例如 CYQ 筹码分布按换手率逐日扣减旧筹码。用 AVWAP 推断持有人成本，误差来自锚点后筹码被转卖的程度和价位。</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2>用模拟看偏差：大小看累计换手，方向看谁在卖</h2>
+<p>真实持仓看不到，下面用一只模拟股票逐日记账：每天按换手率卖出一部分旧筹码，再按当天价格补入同样数量的新筹码，同时计算 AVWAP 和两种持有人成本。切换卖出行为、拖动换手率，观察三条线何时贴近、何时分开；下方柱状图对比两种权重：AVWAP 给每天的成交同样计入，持有人成本只计至今仍留在手里的筹码。</p>
+<div class="grid">
+<div class="card">
+<div class="ctl" style="margin-top:0"><span class="small mute">价格路径</span><span class="seg" id="simPath"></span><span class="small mute">卖出行为</span><span class="seg" id="simMode"></span></div>
+<div class="ctl"><span class="small mute">日换手率</span><input id="simTau" type="range" min="1" max="15" step="1" value="4" aria-label="日换手率"><span class="small" id="simTauO" style="min-width:34px">4%</span></div>
+<div class="legend"><span><i style="background:var(--mute)"></i>价格</span><span><i style="background:var(--page)"></i>AVWAP</span><span><i style="background:none;height:0;border-top:2px dashed var(--acc)"></i>锚点后买入、仍持有者成本</span><span><i style="background:none;height:0;border-top:2px dotted var(--s2)"></i>全体持有人成本</span></div>
+<div class="fig"><svg id="sim" role="img" aria-label="模拟价格、AVWAP 与两种持有人成本"></svg></div>
+<div class="legend"><span><i style="background:var(--page);opacity:.35;height:8px"></i>每日成交量，AVWAP 的权重（占流通股 %）</span><span><i style="background:var(--acc);height:8px"></i>当天买入、至今仍持有的筹码，持有人成本的权重</span></div>
+<div class="fig tiny"><svg id="simv" role="img" aria-label="按买入日期比较成交量与仍持有的筹码"></svg></div>
+<div class="ctl"><button id="simPlay">播放</button><span class="small mute">锚点后天数</span><input id="simDay" type="range" min="0" max="120" step="1" value="120" aria-label="锚点后天数"><span class="small" id="simDayO" style="min-width:52px">120 日</span></div>
+</div>
+<div class="card rd" id="simrd"></div>
+</div>
+<p class="sample">模拟数据：流通股记为 1；锚点前持有人成本 100；锚点日跳空至 115，成交量为平日的 4 倍。三种卖出行为是简化假设，用来显示偏差的方向，不代表任何真实股票。</p>
+<ul class="pts" style="margin-top:10px">
+<li><b>偏差大小取决于锚点后累计换手占流通股的比例。</b>锚点后不久，成交大多是新建仓，三条线接近；累计换手越高，AVWAP 越接近反复换手的均价，与持有人成本分得越开。</li>
+<li><b>偏差方向取决于谁在卖。</b>随机卖出和获利盘先卖时，留存筹码以近期买入为主，上涨中持有人成本高于 AVWAP；短线资金反复换手时，近期成交没有留下持仓，上涨中 AVWAP 高于持有人成本。方向不是随机的，判断 AVWAP 偏高还是偏低，需要对卖方结构有判断。</li>
+</ul>
+</section>
+
+<section>
+<h2>它用来分析什么</h2>
+<p>AVWAP 不需要还原持有人也有用。短期价格由正在交易的资金决定，不交易的持有人不参与边际定价；按成交量加权，恰好是按“谁在参与定价”加权。它不依赖假设，任何人算出来都是同一个数，因此也是交易者共同盯住的参照价。</p>
+<div class="two">
+<ul class="pts">
+<li><b>事件后的定价是否被接受。</b>锚点放在财报跳空、政策落地、放量突破这类信息冲击日。收盘在线上方，说明锚点以来的平均成交价低于现价，事件后的定价被接受并继续抬高；在线下方则相反，资产页的状态标签是“财报锚上方”或“财报锚下方”。收盘与最近财报 AVWAP 相差不超过 <span class="pv" data-k="test_pct"></span>%，标签变为“测试中”；当天最低价跌到线的 <span class="pv" data-k="test_pct"></span>% 以内、收盘仍在线上方，记一次“锚回踩收回”。收盘从线下到线上记“上穿”，反之记“下穿”；事件只看最近 <span class="pv" data-k="event_days"></span> 个交易日，只对最近财报和 52 周高点两条锚计算。放量跌破且收不回，说明市场在把这次重估退回去。</li>
+<li><b>趋势结构是否完好。</b>从波段低点锚定的 AVWAP 是这段趋势全部成交的重心，回调到这里守住，结构完好；跌破，说明这段上涨中的平均成交已经转亏。价格与 AVWAP 的距离衡量偏离：±1σ、±2σ 描述锚点以来成交价的离散程度，贴着 +2σ 运行说明走势过热，跌到 −2σ 说明偏离成交重心较远（图层菜单中可打开，默认隐藏）。锚点越久，累计的成交越多，新的一天对平均价影响越小，一年前的锚点几乎是一条平线，参考价值主要在位置而非方向。</li>
+</ul>
+<ul class="pts">
+<li><b>多个事件之间的力量对比。</b>最近财报锚代表最新一批基本面信息后的成交；52 周高点锚代表见顶以来的成交重心。价格夹在两线之间时，下方的线是支撑参照，上方的线是压力参照。价格向上穿越 52 周高点锚，意味着见顶以来的平均成交转为盈利，常被视为下跌阶段结束的信号之一。几条锚收敛到同一价位附近时，不同时期入场者的平均成交价相近，这一区域的突破或跌破意义更大。</li>
+<li><b>执行质量。</b>在资产页把自定义锚点设在你做出决策的那一天，用自己的成交均价与之后的 AVWAP 对比，可以衡量建仓的择时和执行成本。机构以 VWAP 作执行基准，原理相同。</li>
+<li><b>新持有人成本的近似：有条件使用。</b>只有锚点较近、锚点后累计换手较低时，AVWAP 才接近新持有人的成本，才适合按“解套抛压”理解。累计换手越高，这层含义越弱，见上方模拟。</li>
+</ul>
+</div>
+<div class="scroll" style="margin-top:14px"><table><thead><tr><th>环节</th><th>读法</th><th>Fourier 场景要点</th></tr></thead><tbody>
+<tr><td>建仓</td><td>信息事件发生后，等价格第一次回踩事件 AVWAP 并守住，再入场，确认重估被接受。</td><td>未单设条目，可看最近财报锚的“锚回踩收回”事件。</td></tr>
+<tr><td>加仓</td><td>上涨中回调到最近财报锚，或回调到 52 周低点锚、自定义波段低点锚并守住。</td><td>收盘在最近财报 AVWAP 上方；锚回踩收回、锚上穿算加仓触发。</td></tr>
+<tr><td>风控</td><td>收盘放量跌破事件 AVWAP 且收不回，视为市场否定这次重估。</td><td>收盘跌破最近财报 AVWAP，记风控警示。</td></tr>
+<tr><td>可信度</td><td>对照锚点后累计换手：换手越高，越只按成交重心理解，不按成本线理解。</td><td>暂不显示，需要流通股本数据。</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>支撑和压力从哪里来</h2>
+<p>支撑和压力的本质，是未来在某个价位上买单或卖单会集中出现。持有人成本即使完全可知，也只解释其中一种来源：</p>
+<div class="scroll"><table><thead><tr><th>买卖压力的来源</th><th>他们参照的价格</th><th>持有人成本是否包含</th></tr></thead><tbody>
+<tr><td>被套的持有人回本卖出</td><td>自己的买入价</td><td>包含</td></tr>
+<tr><td>已卖出、想买回的人</td><td>自己的卖出价</td><td>不包含，他们已不是持有人</td></tr>
+<tr><td>空头回补</td><td>自己的做空价</td><td>不包含，空头不在持有人之列</td></tr>
+<tr><td>场外新资金</td><td>共同参照价：AVWAP、前高、整数关口</td><td>不包含</td></tr>
+<tr><td>估值型买家</td><td>自己算出的内在价值</td><td>不包含</td></tr>
+</tbody></table></div>
+<p style="margin-top:10px">持有人内部也只有会为“回本”而行动的人才构成压力；指数基金、长期配置资金、做了对冲的仓位并不在意自己的成本价。AVWAP 覆盖了持有人成本漏掉的几类人：每笔成交都有卖方，已离场者的卖出价也在其中；它又是人人算出来都一样的数，会成为场外资金的共同参照。比全体平均成本更直接的，是带行为触发条件的特定群体成本：融资盘和股票质押的平仓线（触及时出现被动卖出）、定增发行价和解禁股成本（破发前后卖出意愿变化）、员工持股成本和股权激励行权价（公司有维护动机）。这些价位在 A 股、港股部分公开，值得单独标出。</p>
+<h3 style="margin-top:18px">与 CYQ 筹码分布的关系</h3>
+<p>CYQ 每天按换手率把所有旧筹码等比例扣减，估计的是持有人成本，它的假设就是上方模拟中的“随机卖出”。假设成立时它是正确估计；短线资金反复换手时，它把锚点附近的老筹码扣得过快，上涨中的排序是 CYQ 估计高于 AVWAP，AVWAP 高于真实留存成本，此时 AVWAP 离真实值更近；获利盘先卖时，真实成本高于 CYQ 估计。CYQ 的结果还取决于衰减系数、当日成交在高低价之间的分布形状等参数，不同软件的筹码峰并不一致。CYQ 真正的优势是给出分布：支撑来自价位附近的密集程度，单个均值可能落在两个筹码峰之间的空档。公平的比较是：</p>
+<div class="two">
+<div class="scroll"><table><thead><tr><th>维度</th><th>按成交记账，无扣减假设</th><th>按持仓估计，依赖扣减假设</th></tr></thead><tbody>
+<tr><td>单一均值</td><td>AVWAP</td><td>CYQ 平均成本</td></tr>
+<tr><td>价位分布</td><td><a href="fourier://volume_profile">成交量分布</a></td><td>CYQ 筹码分布</td></tr>
+</tbody></table></div>
+<div class="scroll"><table><thead><tr><th>标的类型</th><th>分工</th></tr></thead><tbody>
+<tr><td>美股、港股大盘股，机构主导、换手低</td><td>以 AVWAP 为主；锚点后转手少，AVWAP 本身接近新持有人成本。</td></tr>
+<tr><td>A 股中小盘，散户为主、换手适中</td><td>解套抛压看 CYQ 筹码密集区，事件定价看 AVWAP；两者重合处可靠性最高。</td></tr>
+<tr><td>量化或游资主导、日换手很高</td><td>两种成本估计都不可靠，CYQ 偏差尤大；AVWAP 与成交量分布只当短周期成交重心。</td></tr>
+</tbody></table></div>
 </div>
 </section>
 
@@ -43,24 +149,6 @@ AVWAP  = Σ(典型价 × 成交量) ÷ Σ(成交量)，Σ 从锚点当天累加�
 <p>财报对股价的冲击发生在公告后的第一个交易时段。引擎按公告时段确定“反应日”，锚点从反应日开盘起算：</p>
 <div class="three" id="react"></div>
 <p class="small mute" style="margin-top:10px">时段未知时，要等公告日和次日两根K线都收盘才能比较，所以公告当天资产页会显示“等待下一交易日比较跳空”。规则核对页列出每次财报的反应日和选择理由。缺财报日期时可以手工录入，手工记录优先。</p>
-</section>
-
-<section>
-<h2>读图的四个要点</h2>
-<div class="two">
-<ul class="pts">
-<li><b>上方或下方。</b>收盘在线上方，说明锚点之后的成交整体处于盈利；在线下方则整体亏损。资产页的状态标签是“财报锚上方”或“财报锚下方”。</li>
-<li><b>测试。</b>收盘与最近财报 AVWAP 相差不超过 <span class="pv" data-k="test_pct"></span>%，标签变为“测试中”，这时价格正在验证这条线。</li>
-<li><b>回踩收回。</b>当天最低价跌到线的 <span class="pv" data-k="test_pct"></span>% 以内、收盘仍在线上方，记一次“锚回踩收回”。这是加仓场景的触发条件之一。</li>
-<li><b>上穿、下穿。</b>收盘从线下到线上记“上穿”，反之记“下穿”。事件只看最近 <span class="pv" data-k="event_days"></span> 个交易日，只对最近财报和 52 周高点两条锚计算。</li>
-</ul>
-<ul class="pts">
-<li><b>两条锚对照。</b>最近财报锚代表最新一批基本面信息后的成交；52 周高点锚代表高位买入者。价格夹在两线之间时，下方是支撑，上方是解套压力。</li>
-<li><b>σ 带。</b>±1σ、±2σ 描述锚点以来成交价的离散程度。价格贴着 +2σ 运行说明走势过热，跌到 −2σ 说明偏离成本较远。图层菜单中可打开，默认隐藏。</li>
-<li><b>锚点越久，曲线越钝。</b>累计的成交越多，新的一天对平均价影响越小。一年前的锚点几乎是一条平线，参考价值主要在位置而非方向。</li>
-<li><b>它描述成交，不是持仓。</b>锚点之后买入的人有一部分已经卖出，AVWAP 不能还原当前持有人的成本。</li>
-</ul>
-</div>
 </section>
 
 <section>
@@ -86,6 +174,9 @@ AVWAP  = Σ(典型价 × 成交量) ÷ Σ(成交量)，Σ 从锚点当天累加�
 <li>结论依赖锚点。同一天，从不同事件起算可以得到相差两成的价位，引擎因此同时画出多条锚，避免只看一条。</li>
 <li>A 股、港股的财报日期在公开源上常有缺漏，缺了最近财报，加仓和风控里与它有关的条目都显示问号。可以在资产页手工补录。</li>
 <li>指数的成交量口径与个股不同，指数的 AVWAP 更适合看位置关系，不宜与个股的偏离幅度直接比较。</li>
+<li>AVWAP 只提供参照价位，不预测反弹；结论要看价格在线附近的表现：是否放量、是否收回、是否守住。</li>
+<li>它是一个均值，不显示筹码在哪些价位密集。密集区看<a href="fourier://volume_profile">成交量分布</a>。</li>
+<li>锚点越久、锚点后累计换手越高，越不能把它当作持有人的回本价，原因见上方模拟。</li>
 </ol>
 </section>
 <div class="next" id="next"></div>
@@ -171,6 +262,84 @@ for (const [k] of kinds) {
   });
 }
 $('ptab').innerHTML = FX.params('avwap', [['year', '选取 52 周高点、低点锚的交易日窗口'], ['test_pct', '“测试中”和“回踩收回”的距离（%）'], ['event_days', '上穿、下穿、回踩收回事件只看最近几个交易日']]);
+}
+</script>
+<script>
+{
+// 模拟：锚点后逐日记账，比较 AVWAP 与两种持有人成本。
+const {$, f2, pct, sc, yax, line, canvas} = FX;
+const NS = 120;
+const uni = seed => { let q = seed; return () => (q = q * 16807 % 2147483647) / 2147483647; };
+function px(kind) { const r = uni(kind === 'up' ? 11 : 29), p = [115]; let x = 115; for (let t = 1; t <= NS; t++) { const d = kind === 'up' ? 0.0025 : (t < 40 ? 0.004 : -0.0028); x *= 1 + d + (r() + r() + r() - 1.5) * 0.03; p.push(x); } return p; }
+function run(kind, mode, tau) {
+  const p = px(kind), r = uni(7), lots = [{c: 100, b: -1, a: 1}], vol = [], avw = [], hn = [], ha = [], surv = [];
+  let pv = 0, v = 0;
+  for (let t = 0; t <= NS; t++) {
+    const P = p[t], S = t === 0 ? Math.min(0.45, tau * 4) : tau * (0.7 + 0.6 * r());
+    const f = lots.map(l => mode === 'uni' ? 1 : mode === 'churn' ? 0.02 + 20 * Math.exp(-(t - l.b) / 1.5) : Math.exp(Math.max(-1, Math.min(2, (P / l.c - 1) * 6))));
+    let lo = 0, hi = 1e6;
+    for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; let s = 0; lots.forEach((l, i) => s += l.a * Math.min(1, m * f[i])); if (s > S) hi = m; else lo = m; }
+    lots.forEach((l, i) => l.a *= 1 - Math.min(1, hi * f[i]));
+    lots.push({c: P, b: t, a: S});
+    pv += P * S; v += S; vol.push(S); avw.push(pv / v);
+    let sa = 0, sc0 = 0, na = 0, nc = 0;
+    lots.forEach(l => { sa += l.a; sc0 += l.a * l.c; if (l.b >= 0) { na += l.a; nc += l.a * l.c; } });
+    hn.push(nc / na); ha.push(sc0 / sa); surv.push(lots.filter(l => l.b >= 0).map(l => l.a));
+  }
+  return {p, vol, avw, hn, ha, surv};
+}
+const MODE = {
+  uni: '随机卖出：每批筹码按同一比例卖出，这正是 CYQ 筹码分布的假设。早期筹码被逐日扣减，留存以近期买入为主：上涨中仍持有者成本高于 AVWAP，下跌中低于 AVWAP。',
+  churn: '短线反复换手：新买入的筹码几天内又卖出，留下的是锚点附近建仓的人和锚点前的老筹码。近期的大量成交计入了 AVWAP，却没有留下持仓：上涨中 AVWAP 高于仍持有者成本，全体持有人成本被老筹码拉低。',
+  disp: '获利盘先卖：盈利越多的筹码越先卖出，低成本筹码先离场，留存成本上移。方向与随机卖出相同，上涨中偏差更大。',
+};
+const st = {kind: 'up', mode: 'uni', tau: 4, day: NS};
+let R = run(st.kind, st.mode, st.tau / 100), timer = null;
+function seg(id, opts, key) {
+  $(id).innerHTML = opts.map(([k, l]) => `<button data-k="${k}" class="${st[key] === k ? 'on' : ''}">${l}</button>`).join('');
+  $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.k; seg(id, opts, key); calc(); };
+}
+seg('simPath', [['up', '跳空后持续上涨'], ['rev', '跳空后冲高回落']], 'kind');
+seg('simMode', [['uni', '随机卖出'], ['churn', '短线反复换手'], ['disp', '获利盘先卖']], 'mode');
+const simMain = canvas('sim', (W, H) => {
+  const ml = 4, mr = 44, mt = 10, mb = 18, x = sc(-0.5, NS + 0.5, ml, W - mr);
+  const all = [...R.p, ...R.avw, ...R.hn, ...R.ha], lo = Math.floor(Math.min(...all) / 5) * 5 - 2, hi = Math.ceil(Math.max(...all) / 5) * 5 + 2, y = sc(lo, hi, H - mb, mt);
+  const L = (a, col, w, dash) => `<path d="${line(a, 0, st.day, x, y)}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round"/>`;
+  let o = yax(y, lo, hi, W - mr, 5);
+  o += `<line x1="${x(st.day)}" x2="${x(st.day)}" y1="${mt}" y2="${H - mb}" stroke="var(--rule)"/>`;
+  o += L(R.p, 'var(--mute)', 1.5) + L(R.ha, 'var(--s2)', 2, '2 3') + L(R.hn, 'var(--acc)', 2.2, '6 4') + L(R.avw, 'var(--page)', 2.6);
+  for (const t of [0, 30, 60, 90, 120]) o += `<text x="${x(t)}" y="${H - 4}" text-anchor="${t ? 'middle' : 'start'}">${t ? t + ' 日' : '锚点'}</text>`;
+  return o;
+});
+const simBar = canvas('simv', (W, H) => {
+  const ml = 4, mr = 44, mt = 8, mb = 6, x = sc(-0.5, NS + 0.5, ml, W - mr), top = Math.max(...R.vol) * 100 * 1.05, y = sc(0, top, H - mb, mt), bw = (W - ml - mr) / (NS + 1), sv = R.surv[st.day];
+  let o = yax(y, 0, top, W - mr, 3);
+  for (let i = 0; i <= st.day; i++) {
+    const v = R.vol[i] * 100, h = sv[i] * 100;
+    o += `<rect x="${x(i) - bw * 0.45}" y="${y(v)}" width="${bw * 0.9}" height="${Math.max(0, y(0) - y(v))}" fill="var(--page)" opacity=".3"/>`;
+    o += `<rect x="${x(i) - bw * 0.28}" y="${y(h)}" width="${bw * 0.56}" height="${Math.max(0, y(0) - y(h))}" fill="var(--acc)"/>`;
+  }
+  return o;
+});
+function simRead() {
+  const d = st.day; let cum = 0; for (let i = 0; i <= d; i++) cum += R.vol[i];
+  const dv = (R.avw[d] / R.hn[d] - 1) * 100, near = Math.abs(dv) < 1;
+  $('simrd').innerHTML = `<div><div class="small mute">锚点后第 ${d} 日 · 价格 ${f2(R.p[d])}</div><div class="big" style="color:${near ? 'var(--neu)' : dv > 0 ? 'var(--cau)' : 'var(--pos)'}">${near ? '两者接近' : dv > 0 ? 'AVWAP 偏高' : 'AVWAP 偏低'}</div><div class="small mute">AVWAP 相对仍持有者成本 ${pct(dv)}</div></div>
+  <div class="kv"><span>锚点后累计换手</span><span>${Math.round(cum * 100)}%</span><span>AVWAP</span><span>${f2(R.avw[d])}</span><span>锚点后买入、仍持有者成本</span><span>${f2(R.hn[d])}</span><span>全体持有人成本</span><span>${f2(R.ha[d])}</span></div>
+  <div class="act">${MODE[st.mode]}</div>`;
+}
+function draw() { simMain(); simBar(); simRead(); $('simDay').value = st.day; $('simDayO').textContent = st.day + ' 日'; }
+function calc() { R = run(st.kind, st.mode, st.tau / 100); draw(); }
+const stop = () => { clearInterval(timer); timer = null; $('simPlay').textContent = '播放'; $('simPlay').classList.remove('on'); };
+$('simPlay').onclick = () => {
+  if (timer) return stop();
+  if (st.day >= NS) st.day = 0;
+  $('simPlay').textContent = '暂停'; $('simPlay').classList.add('on');
+  timer = setInterval(() => { st.day++; draw(); if (st.day >= NS) stop(); }, 60);
+};
+$('simDay').oninput = e => { stop(); st.day = +e.target.value; draw(); };
+$('simTau').oninput = e => { st.tau = +e.target.value; $('simTauO').textContent = st.tau + '%'; calc(); };
+simRead();
 }
 </script>
 </body>
