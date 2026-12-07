@@ -11,6 +11,7 @@ struct SinaMarketData {
   var mainland: String { String((symbol["code"] as? String ?? "").suffix(2)).lowercased() + code }
 
   func prices() async throws -> [QuoteRow] {
+    guard !code.isEmpty else { throw EngineFailure("新浪未提供此指数的日线") }
     let endpoint: String
     let url: String
     var params = [String: String]()

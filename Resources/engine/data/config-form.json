@@ -29,7 +29,8 @@
       {"key": "US", "label": "美股", "kind": "choice"},
       {"key": "HK", "label": "港股", "kind": "choice"},
       {"key": "CN", "label": "A 股", "kind": "choice"},
-      {"key": "FUT", "label": "期货", "kind": "choice"}
+      {"key": "FUT", "label": "期货", "kind": "choice"},
+      {"key": "IDX", "label": "指数", "kind": "choice", "help": "各指数自身的基准。指数以自己为基准时相对强度恒为 0。"}
     ]},
     {"id": "paths", "title": "路径", "icon": "folder", "section": "paths", "note": "相对路径以工作目录为起点。切换工作目录请用“工作区”页。", "fields": [
       {"key": "data_dir", "label": "数据目录", "kind": "text", "help": "行情数据库所在目录。"},
@@ -45,8 +46,10 @@
       {"key": "long_weeks", "label": "长周均线", "help": "只作图层。", "unit": "周"},
       {"key": "slope_lookback", "label": "斜率回看", "unit": "周"},
       {"key": "slope_flat_pct", "label": "走平阈值", "kind": "float", "help": "每周斜率在 ± 此值内视为走平。", "unit": "%/周"},
-      {"key": "confirm_weeks", "label": "确认周数", "help": "原始判定需连续出现的完整周数。", "unit": "周"},
+      {"key": "confirm_weeks", "label": "确认周数", "help": "按均线斜率判定时，原始判定需连续出现的完整周数；收盘突破或跌破区间当周即切换。", "unit": "周"},
+      {"key": "base_min_weeks", "label": "底部最短周数", "help": "从下跌低点起算，底部区间至少持续这么多周，收盘突破区间上沿才转入第 2 阶段。", "unit": "周"},
       {"key": "rs_ma_weeks", "label": "MRS 均值窗口", "unit": "周"},
+      {"key": "rs_min_weeks", "label": "MRS 最短历史", "help": "历史不足均值窗口时，至少有这么多周才以已有周数的均值计算 MRS。", "unit": "周"},
       {"key": "rs_change_weeks", "label": "MRS 变化回看", "unit": "周"},
       {"key": "breakout_vol_ratio", "label": "放量突破门槛", "kind": "float", "help": "确认周成交量与此前平均量之比。", "unit": "倍"},
       {"key": "volume_weeks", "label": "平均量周数", "unit": "周"},

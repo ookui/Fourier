@@ -42,6 +42,8 @@ struct PriceChart: View {
   var marks: [ChartMark] = []
   /// The active scenario's invalidation price; the ruler reports risk and R multiple against it.
   var stop: Double?
+  /// The instrument drawn, when it is not the asset itself (the 基准 view shows its benchmark).
+  var subject = ""
   /// Crosshair mode: a click on the chart shows the pointer's value and date on the axes.
   @ViewState private var crosshair = false
   @ViewState private var hoverFraction: Double?
@@ -95,11 +97,17 @@ struct PriceChart: View {
         let hover = hoverFraction.map { min(data.count - 1, max(0, Int($0 * Double(data.count)))) }
         let b = data[hover ?? (data.count - 1)]
         HStack(spacing: 12) {
+          if !subject.isEmpty {
+            Label(subject, systemImage: "globe.asia.australia").fontWeight(.semibold)
+              .foregroundStyle(m.methodColor("environment"))
+          }
           Text(b.date).fontWeight(.semibold)
           ForEach([("开", b.o), ("高", b.h), ("低", b.l), ("收", b.c)], id: \.0) { k, v in
             Text(k + " " + String(format: "%.2f", v))
           }
-          Text("量 " + b.v.formatted(.number.notation(.compactName))).foregroundStyle(.secondary)
+          if all.contains(where: { $0.v > 0 }) {
+            Text("量 " + b.v.formatted(.number.notation(.compactName))).foregroundStyle(.secondary)
+          }
           Spacer(minLength: 0)
           if crosshair {
             Text("十字光标 · 再次单击图表关闭").foregroundStyle(.secondary)
@@ -194,8 +202,12 @@ struct PriceChart: View {
       let pane = layer["pane"].string
       if pane != "main", !subs.contains(pane) { subs.append(pane) }
     }
-    let bottom = h * (subs.isEmpty ? 0.76 : max(0.42, 0.62 - 0.05 * Double(subs.count)))
-    let volH = h * (subs.isEmpty ? 0.19 : 0.14)
+    // Series without any volume (MSCI indices publish none) get no volume pane; price takes its space.
+    let hasVolume = all.contains { $0.v > 0 }
+    let volumeShare = subs.isEmpty ? 0.19 : 0.14
+    let bottom =
+      h * ((subs.isEmpty ? 0.76 : max(0.42, 0.62 - 0.05 * Double(subs.count))) + (hasVolume ? 0 : volumeShare))
+    let volH = hasVolume ? h * volumeShare : 0
     let subTop = bottom + volH + 10
     let step = w / Double(d.count)
     let dates = d.map(\.date)
@@ -337,11 +349,19 @@ struct PriceChart: View {
         } else {
           tint = m.layerColor(l, index: n)
         }
+        // A weekly zone covers the whole week: from the bar after the prior week's last day.
+        var left = x(p["t1"].string)
+        if !p["from"].string.isEmpty {
+          let from = p["from"].string
+          var n = index(from)
+          if n < dates.count && dates[n] <= from { n += 1 }
+          left = min(left, (Double(n) + 0.5) * step)
+        }
         context.fill(
           Path(
             CGRect(
-              x: x(p["t1"].string) - step / 2, y: 0,
-              width: max(step, x(p["t2"].string) - x(p["t1"].string) + step), height: bottom)),
+              x: left - step / 2, y: 0,
+              width: max(step, x(p["t2"].string) - left + step), height: bottom)),
           with: .color(tint.opacity(zoneAlpha)))
       }
     }
@@ -361,6 +381,7 @@ struct PriceChart: View {
       } else {
         context.fill(Path(candleBody), with: .color(tint))
       }
+      guard hasVolume else { continue }
       let vh = volH * b.v / maxVol
       let spike = volumeAverage(offset + n).map { b.v > spikeRatio * $0 } ?? false
       context.fill(
@@ -368,11 +389,13 @@ struct PriceChart: View {
         with: .color(quote ? tint.opacity(spike ? 0.85 : 0.4) : spike ? volumeHigh : volumeTint))
     }
     // Volume pane: its own separator, scale and average line.
-    stroke(.init(x: 0, y: bottom + 2), .init(x: w, y: bottom + 2), grid, 0.8)
-    label(maxVol.formatted(.number.notation(.compactName)), w + 4, bottom + 12)
+    if hasVolume {
+      stroke(.init(x: 0, y: bottom + 2), .init(x: w, y: bottom + 2), grid, 0.8)
+      label(maxVol.formatted(.number.notation(.compactName)), w + 4, bottom + 12)
+    }
     var averagePath = Path()
     var averageStarted = false
-    for n in d.indices {
+    for n in d.indices where hasVolume {
       guard let a = volumeAverage(offset + n) else { continue }
       let pt = CGPoint(x: (Double(n) + 0.5) * step, y: bottom + volH + 5 - volH * min(a, maxVol) / maxVol)
       if averageStarted { averagePath.addLine(to: pt) } else { averagePath.move(to: pt) }
@@ -611,7 +634,7 @@ struct PriceChart: View {
     if let a = volumeAverage(offset + cursor) {
       volumeItems.append(("均量\(maWindow) " + a.formatted(.number.notation(.compactName)), ink.opacity(0.8)))
     }
-    legendRow(volumeItems, at: bottom + 12)
+    if hasVolume { legendRow(volumeItems, at: bottom + 12) }
     for (n, pane) in subs.enumerated() {
       legendRow(legend[pane] ?? [], at: subTop + Double(n) * (h - subTop) / Double(subs.count) + 9)
     }
@@ -701,7 +724,7 @@ struct PriceChart: View {
       var value: String?
       if hy <= bottom {
         value = String(format: "%.2f", inv(thi - (thi - tlo) * hy / bottom))
-      } else if hy >= bottom + 5, hy <= bottom + volH + 5 {
+      } else if hasVolume, hy >= bottom + 5, hy <= bottom + volH + 5 {
         value = (maxVol * (bottom + volH + 5 - hy) / volH).formatted(.number.notation(.compactName))
       } else {
         let sh = (h - subTop) / Double(max(1, subs.count))

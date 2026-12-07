@@ -34,13 +34,16 @@ enum StudyPlaybook {
     let known = checks.compactMap { $0[warnMany == nil ? "passed" : "hit"] as? Bool }
     guard !known.isEmpty else { return ["label": "资料不足", "tone": "neutral"] }
     let n = known.filter { $0 }.count
+    // Items that cannot be judged (no data, not applicable) do not count toward the total.
+    let unknown = checks.count - known.count
+    let suffix = unknown > 0 ? " · \(unknown) 项无法判断" : ""
     if let warnMany {
-      if n == 0 { return ["label": "无警示", "tone": "positive"] }
-      return ["label": "\(n) 项警示", "tone": n >= warnMany ? "negative" : "caution"]
+      if n == 0 { return ["label": "无警示" + suffix, "tone": "positive"] }
+      return ["label": "\(n) 项警示" + suffix, "tone": n >= warnMany ? "negative" : "caution"]
     }
-    if n == checks.count { return ["label": "条件齐备", "tone": "positive"] }
-    if n == checks.count - 1 { return ["label": "差 1 项", "tone": "neutral"] }
-    return ["label": "\(n)/\(checks.count) 项具备", "tone": "caution"]
+    if n == known.count { return ["label": "条件齐备" + suffix, "tone": "positive"] }
+    if n == known.count - 1 { return ["label": "差 1 项" + suffix, "tone": "neutral"] }
+    return ["label": "\(n)/\(known.count) 项具备" + suffix, "tone": "caution"]
   }
   private static func ladderLevel(_ level: Row?, _ role: String, _ label: String, _ note: String)
     -> Row?
@@ -126,8 +129,16 @@ enum StudyPlaybook {
         "chan", "缠论日线近期无卖点", hasChan ? (daily == nil || daily?["buy"] as? Bool == true) : nil,
         daily.map { "\(text($0,"text")) · \(text($0,"time"))" } ?? "近期无结构标记", "chan_d"),
     ]
+    let stageLevels = rows(stage, "levels")
+    func rangeLevel(_ name: String, _ role: String, _ label: String, _ note: String) -> Row? {
+      guard let level = stageLevels.first(where: { text($0, "label") == name }),
+        let price = number(level, "price")
+      else { return nil }
+      return priceLevel(role, label, name, price, close, "stage", note)
+    }
     let entryLevels = [
       ladderLevel(above, "breakout", "突破参照", "收盘站上此位为突破"),
+      rangeLevel("底部区间上沿", "range_top", "区间突破参照", "周收盘站上此位，阶段转为 2"),
       ladderLevel(support, "support", "回踩参照 · 失效价", "回踩至此附近为参照；收盘跌破即失效"),
       ladderLevel(below.dropFirst().first, "support2", "次级支撑", "失效价下方的下一参照"),
     ].compactMap { $0 }
@@ -182,10 +193,17 @@ enum StudyPlaybook {
       (k == "chan_d" ? "日线 " : "周线 ") + text(v, "text") + " · " + text(v, "time")
     }
     let smaCheck = rows(trend, "checks").first { text($0, "key") == "5" }?["passed"] as? Bool
+    let ma = stageLevels.first { text($0, "label").hasPrefix("MA") }
+    let maPrice = number(ma, "price")
     let reduceChecks = [
       warning(
         "stage", "周线阶段转为 3 或 4",
         active.map { $0 == 3 || $0 == 4 || candidate == 3 || candidate == 4 }, stageLabel, "stage"),
+      // Weinstein's trader exit: a weekly close below the 30-week average, often before stage 3 is confirmed.
+      warning(
+        "ma_week", "收盘跌破 \(text(ma, "label", fallback: "长期周均线"))",
+        marketPrice.flatMap { c in maPrice.map { c < $0 } },
+        maPrice.map { "\(text(ma, "label")) \(Studies.fmt($0))" } ?? "—", "stage"),
       warning(
         "sma50", "收盘跌破 SMA50", smaCheck.map { !$0 }, sma.map { "SMA50 " + Studies.fmt($0) } ?? "—",
         "trend_template"),
@@ -202,9 +220,8 @@ enum StudyPlaybook {
         "env", "基准处于第 4 阶段", envActive.map { $0 == 4 || envCandidate == 4 }, envLabel, "environment"
       ),
     ]
-    let ma = rows(stage, "levels").first { text($0, "label").hasPrefix("MA") }
     var secondLine: Row?
-    if let ma, let price = number(ma, "price") {
+    if let ma, let price = maPrice {
       let under = close.map { $0 != 0 && price >= $0 } ?? false
       secondLine = priceLevel(
         "line2", "第二道防线", text(ma, "label"), price, close, "stage",
@@ -212,6 +229,7 @@ enum StudyPlaybook {
     }
     let reduceLevels = [
       ladderLevel(support, "line1", "第一道防线", "收盘跌破后看第二道防线"), secondLine,
+      rangeLevel("顶部区间下沿", "range_low", "区间跌破参照", "周收盘跌破此位，阶段转为 4"),
       ladderLevel(above, "overhead", "上方压力", "反弹至此为上方参照"),
     ].compactMap { $0 }
     let scenarios: [Row] = [

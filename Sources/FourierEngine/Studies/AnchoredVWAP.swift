@@ -53,6 +53,11 @@ extension Studies {
   ) -> StudyResult {
     var result = StudyResult("avwap", params: p)
     guard let last = d.indices.last else { return result }
+    // Volume weights every anchor; a series that never reports volume (MSCI indices) has no AVWAP.
+    guard d.contains(where: { $0.volume > 0 }) else {
+      result.state("novolume", "无成交量数据", "neutral", "该标的的数据源不提供成交量，无法计算锚定 VWAP。")
+      return result
+    }
     var items: [(String, String, Int)] = []
     var dates = Set<Int>()
     for e in earnings.sorted(by: {

@@ -3,7 +3,7 @@
 const FX = (() => {
   const F = window.FOURIER || {};
   const DEF = {
-    stage: {ma_weeks: 30, short_weeks: 10, long_weeks: 40, slope_lookback: 4, slope_flat_pct: 0.15, confirm_weeks: 2, rs_ma_weeks: 52, rs_change_weeks: 13, breakout_vol_ratio: 2.0, volume_weeks: 10, event_weeks: 4},
+    stage: {ma_weeks: 30, short_weeks: 10, long_weeks: 40, slope_lookback: 4, slope_flat_pct: 0.15, confirm_weeks: 2, base_min_weeks: 13, rs_ma_weeks: 52, rs_min_weeks: 26, rs_change_weeks: 13, breakout_vol_ratio: 2.0, volume_weeks: 10, event_weeks: 4},
     trend: {fast: 50, mid: 150, slow: 200, rising_days: 21, year: 252, low_multiple: 1.3, high_multiple: 0.75, neutral_score: 6},
     avwap: {year: 252, test_pct: 1.0, event_days: 5},
     profile: {window: 252, bins: 60, value_area: 0.7, nodes: 3},
@@ -78,7 +78,7 @@ const FX = (() => {
   function rollMax(a, n) { return a.map((_, i) => i < n - 1 ? null : Math.max(...a.slice(i - n + 1, i + 1))); }
   function rollMin(a, n) { return a.map((_, i) => i < n - 1 ? null : Math.min(...a.slice(i - n + 1, i + 1))); }
 
-  /** engine/analysis.py stage(): weekly closes, MA slope, confirmation, MRS, volume ratio. */
+  /** Studies.stage (Stage.swift): weekly closes, MA slope, range breaks, confirmation, MRS, volume ratio. */
   function stage(upto, opt = {}) {
     const X = data(), p = P.stage;
     let w = X.w.filter(k => upto == null || k.end <= upto);
@@ -92,21 +92,43 @@ const FX = (() => {
     const vols = w.map(k => k.v), vavg = sma(vols, p.volume_weeks);
     const vr = vols.map((v, i) => i > 0 && vavg[i - 1] ? v / vavg[i - 1] : null);
     const rows = [], events = [];
-    let active = 0, candidate = 0, streak = 0, duration = 0, prev = 0, recent = null;
+    let active = 0, candidate = 0, streak = 0, duration = 0, prev = 0, recent = null, moved = false;
+    const entry = {}, flat = p.slope_flat_pct;
+    // Range of the current base or top before week `end`: from the decline low (1) or advance high (3).
+    const box = (st, end) => {
+      const start = st === 3 ? (entry[2] ?? entry[3]) : st === 1 ? (entry[4] ?? entry[1]) : null;
+      if (start == null || start >= end) return null;
+      let a = start;
+      for (let q = start; q < end; q++) if (st === 3 ? w[q].h > w[a].h : w[q].l < w[a].l) a = q;
+      const seg = w.slice(a, end);
+      return {anchor: a, low: Math.min(...seg.map(k => k.l)), high: Math.max(...seg.map(k => k.h))};
+    };
     for (let i = 0; i < w.length; i++) {
       const s = slope[i];
       if (s == null) { rows.push({i, active: 0, raw: null}); continue; }
       const v = c[i], avg = ma[i];
-      const raw = s > p.slope_flat_pct ? (v > avg ? 2 : 3) : s < -p.slope_flat_pct ? (v < avg ? 4 : 1) : ([2, 3].includes(prev) ? 3 : 1);
-      if (raw !== candidate) { candidate = raw; streak = 0; }
+      const raw = s > flat ? (v > avg ? 2 : 3) : s < -flat ? (v < avg ? 4 : 1)
+        : active === 2 && !moved ? (v > avg ? 2 : 1) : active === 4 && !moved ? (v < avg ? 4 : 3)
+        : ([2, 3].includes(prev) ? 3 : 1);
+      const b = box(active, i);
+      let broken = 0, level = null;
+      if (b && v > b.high && v > avg && s >= -flat && (active === 3 || i - b.anchor >= p.base_min_weeks)) { broken = 2; level = b.high; }
+      else if (b && v < b.low && v < avg && s <= flat) { broken = 4; level = b.low; }
+      const next = broken || raw;
+      if (next !== candidate) { candidate = next; streak = 0; }
       streak++; prev = raw;
-      if (raw !== active && streak >= p.confirm_weeks) {
-        events.push({i, type: 'stage_change', label: `阶段 ${active || '—'}→${raw}`, tone: raw});
-        active = raw; duration = 0;
-        if (raw === 2) { recent = vr[i]; if (recent >= p.breakout_vol_ratio) events.push({i, type: 'breakout', label: '放量突破', detail: recent.toFixed(2) + ' 倍'}); }
+      if (next !== active && (broken || streak >= p.confirm_weeks)) {
+        if (broken) streak = Math.max(streak, p.confirm_weeks);
+        events.push({i, type: 'stage_change', label: `阶段 ${active || '—'}→${next}`, tone: next, detail: broken ? `收盘${broken === 2 ? '突破区间上沿' : '跌破区间下沿'} ${level.toFixed(2)}` : '', broken, level});
+        active = next; entry[next] = i; moved = false; duration = 0;
+        if (next === 3) delete entry[4];
+        if (next === 1) delete entry[2];
+        if (next === 2) { recent = vr[i]; if (recent >= p.breakout_vol_ratio) events.push({i, type: 'breakout', label: '放量突破', detail: recent.toFixed(2) + ' 倍'}); }
       }
+      if ((active === 2 && s > flat) || (active === 4 && s < -flat)) moved = true;
       if (active) duration++;
-      rows.push({i, raw, active, candidate, streak, duration, slope: s, ma: avg, above: v > avg, vr: vr[i], mrs: mrs[i], recent});
+      const r = box(active, i + 1);
+      rows.push({i, raw, active, candidate, streak, duration, slope: s, ma: avg, above: v > avg, vr: vr[i], mrs: mrs[i], recent, broken, range: r});
     }
     const span = Math.max(1, p.rs_ma_weeks - 1);
     for (let i = 1; i < w.length; i++) {

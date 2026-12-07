@@ -32,7 +32,11 @@ extension Studies {
     }
     let volume = v.reduce(0, +)
     guard volume > 0 else {
-      result.headline = "区间内缺少成交量"
+      if d.contains(where: { $0.volume > 0 }) {
+        result.headline = "区间内缺少成交量"
+      } else {
+        result.state("novolume", "无成交量数据", "neutral", "该标的的数据源不提供成交量，无法计算成交量分布。")
+      }
       return result
     }
     var poc = 0

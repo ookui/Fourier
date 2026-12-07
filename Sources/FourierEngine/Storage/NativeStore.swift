@@ -70,7 +70,10 @@ final class NativeStore: @unchecked Sendable {
                     for id in benchmarks where try one("SELECT id FROM instruments WHERE id=?", [id]).isEmpty {
                         _ = try add(id, group: "指数")
                     }
-                    if training { try seedCases() } else { try adoptCases() }
+                    if training { try seedCases() } else {
+                        try adoptCases()
+                        try rebaseIndices()
+                    }
                 }
                 try recordStartup()
             }
@@ -78,6 +81,16 @@ final class NativeStore: @unchecked Sendable {
             close()
             throw error
         }
+    }
+
+    /// Indices that measure themselves move to the configured broader benchmark. Revision is bumped
+    /// so cached analyses recompute against it.
+    private func rebaseIndices() throws {
+        guard let broad = defaultBenchmarks["IDX"], !broad.isEmpty else { return }
+        _ = try execute("""
+            UPDATE instruments SET bench_id=?,revision=revision+1
+            WHERE market='IDX' AND bench_id=id AND id<>?
+            """, [broad, broad])
     }
 
     private func recordStartup() throws {

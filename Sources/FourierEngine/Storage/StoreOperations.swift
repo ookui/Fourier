@@ -7,7 +7,7 @@ extension NativeStore {
 
     var benchmarks: [String] {
         let defaults = defaultBenchmarks
-        let markets = ["US", "HK", "CN", "FUT"]
+        let markets = ["US", "HK", "CN", "FUT", "IDX"]
         let order = markets + defaults.keys.filter { !markets.contains($0) }.sorted()
         var seen = Set<String>()
         return order.compactMap { defaults[$0] }.filter { seen.insert($0).inserted }
@@ -19,7 +19,12 @@ extension NativeStore {
         let id = try catalog.parse(query)
         let symbol = try catalog.resolve(id)
         let region = symbol["region"] as? String ?? ""
-        let benchmark = try bench.isEmpty ? defaultBenchmarks[region] ?? "" : catalog.parse(bench)
+        var benchmark = try bench.isEmpty ? defaultBenchmarks[region] ?? "" : catalog.parse(bench)
+        // An index would otherwise be its own market's default and measure itself: it takes the
+        // broader index benchmark, which alone stays its own benchmark.
+        if bench.isEmpty, let broad = defaultBenchmarks["IDX"], !broad.isEmpty {
+            if id == broad { benchmark = id } else if benchmark == id { benchmark = broad }
+        }
         guard benchmark.hasPrefix("IDX:") else { throw EngineFailure("基准须为预置指数") }
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let groupName = group.trimmingCharacters(in: .whitespacesAndNewlines)

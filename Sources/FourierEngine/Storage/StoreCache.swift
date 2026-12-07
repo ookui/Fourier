@@ -59,7 +59,7 @@ extension NativeStore {
             let data = try JSONSerialization.data(withJSONObject: selected, options: [.sortedKeys])
             let hash = SHA256.hash(data: data).prefix(10).map { String(format: "%02x", $0) }.joined()
             let live = [current, bench].flatMap { row in ["date", "close", "quote_time"].map { row?[$0] ?? "" } }
-            let parts: [Any] = live + [state["last_bar_date"] ?? "", state["last_factor_value"] ?? "", "studies-swift-2",
+            let parts: [Any] = live + [state["last_bar_date"] ?? "", state["last_factor_value"] ?? "", "studies-swift-5",
                                        instrument["revision"] ?? 0, benchmark, b["revision"] ?? 0, hash]
             return parts.map { $0 is NSNull ? "None" : String(describing: $0) }.joined(separator: "|")
         }

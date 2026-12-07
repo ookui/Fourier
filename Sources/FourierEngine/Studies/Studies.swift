@@ -3,7 +3,11 @@ import Foundation
 extension Studies {
   /// A week's denominator uses the previous N−1 completed weekly ratios and today's ratio.
   /// Every session in a week sees only information known at that session's close.
-  static func dailyMansfield(_ d: [Candle], aligned: [Double], window n: Int) -> [Double] {
+  /// Before n weekly ratios exist, the mean of all completed weeks and today's ratio is used once
+  /// there are `minimum` of them.
+  static func dailyMansfield(_ d: [Candle], aligned: [Double], window n: Int, minimum: Int? = nil)
+    -> [Double]
+  {
     let ratio = zip(d, aligned).map { $0.close / $1 }
     let week = d.map { PriceSeries.week($0.day) }
     var prior: Int?
@@ -22,8 +26,25 @@ extension Studies {
     guard !weeklyRatio.isEmpty else { return [] }
     let previous = [Double.nan] + weeklyRatio.dropLast()
     let sums = PriceSeries.sum(previous, window: count)
+    // Running total and count of the finite completed weeks before each week, for short histories.
+    var early: [(sum: Double, count: Int)] = []
+    var total = 0.0
+    var seen = 0
+    for value in previous {
+      if value.isFinite {
+        total += value
+        seen += 1
+      }
+      early.append((total, seen))
+    }
     return ratio.indices.map { i in
-      (ratio[i] / ((sums[indices[i]] + ratio[i]) / Double(n)) - 1) * 100
+      let week = indices[i]
+      if sums[week].isFinite { return (ratio[i] / ((sums[week] + ratio[i]) / Double(n)) - 1) * 100 }
+      let prior = early[week]
+      guard let minimum, ratio[i].isFinite, prior.count < count, prior.count + 1 >= minimum else {
+        return .nan
+      }
+      return (ratio[i] / ((prior.sum + ratio[i]) / Double(prior.count + 1)) - 1) * 100
     }
   }
 
@@ -141,9 +162,15 @@ extension Studies {
     let s = stage(
       w, benchmark: w.map { weeklyReference[$0.day] ?? .nan }, params: stageParams, partial: partial
     )
-    let trend = trend(
-      d, mrs: dailyMansfield(d, aligned: aligned, window: stageParams.studyInt("rs_ma_weeks")),
-      params: trendParams)
+    // Against itself the ratio is always 1: rule 8 cannot be judged.
+    let selfReference = zip(d, aligned).allSatisfy { !$1.isFinite || abs($0.close / $1 - 1) < 1e-12 }
+    let dailyMRS =
+      selfReference
+      ? Array(repeating: Double.nan, count: d.count)
+      : dailyMansfield(
+        d, aligned: aligned, window: stageParams.studyInt("rs_ma_weeks"),
+        minimum: stageParams.studyInt("rs_min_weeks"))
+    let trend = trend(d, mrs: dailyMRS, params: trendParams)
     let methods: [StudyRow] = [
       s.json, trend.json,
       avwap(d, earnings: earnings, anchors: anchors, listDate: listDate, params: avwapParams).json,

@@ -292,7 +292,8 @@ struct Workbench: View {
             record = J()
             form = "anchor"
           }
-        }, marks: chartMarks, stop: stopPrice)
+        }, marks: chartMarks, stop: stopPrice,
+        subject: currentMethod == "environment" ? "基准 · " + m.benchmarkLabel : "")
       legend
     }.panel()
   }
@@ -434,7 +435,10 @@ struct Workbench: View {
           VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
               Image(systemName: icons[currentMethod] ?? "circle").foregroundStyle(m.methodColor(currentMethod))
-              Text(titles[currentMethod] ?? "").font(.headline)
+              Text(
+                (titles[currentMethod] ?? "")
+                  + (currentMethod == "environment" ? " · " + m.benchmarkLabel : "")
+              ).font(.headline)
               if !m.overlays.isEmpty {
                 Text("叠加 " + m.overlays.compactMap { titles[$0] }.joined(separator: "、"))
                   .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -711,8 +715,8 @@ struct Workbench: View {
 /// Colour key in [ui] for a scenario price role.
 func roleTone(_ role: String) -> String {
   switch role {
-  case "breakout", "overhead": return "positive"
-  case "pullback", "support2": return "caution"
+  case "breakout", "overhead", "range_top": return "positive"
+  case "pullback", "support2", "range_low": return "caution"
   default: return "negative"
   }
 }

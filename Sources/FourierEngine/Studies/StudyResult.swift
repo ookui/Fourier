@@ -118,7 +118,11 @@ enum Studies {
       var end = start + 1
       while end < groups.count && groups[end] == groups[start] { end += 1 }
       if groups[start] != 0 {
-        result.append(["t1": days[start], "t2": days[end - 1], "group": groups[start]])
+        // Weekly bars carry the week's last day; a daily chart starts the zone after the prior bar.
+        // Built as one literal: a subscript assignment on StudyRow stores a TOMLValue, which JSON
+        // serialisation of the analysis cache rejects.
+        let from: String = start > 0 ? days[start - 1] : ""
+        result.append(["t1": days[start], "t2": days[end - 1], "group": groups[start], "from": from])
       }
       start = end
     }
@@ -137,9 +141,23 @@ enum Studies {
     }
   }
 
-  static func mansfield(_ d: [Candle], benchmark: [Double], window: Int) -> ([Double], [Double]) {
+  /// Ratio to the benchmark and its deviation from the ratio's `window`-period mean. Before the
+  /// history holds a full window, the mean of all ratios so far is used once there are `minimum`.
+  static func mansfield(_ d: [Candle], benchmark: [Double], window: Int, minimum: Int? = nil)
+    -> ([Double], [Double])
+  {
     let ratio = zip(d, benchmark).map { $0.close / $1 }
-    let avg = PriceSeries.mean(ratio, window: window)
+    var avg = PriceSeries.mean(ratio, window: window)
+    if let minimum, minimum > 0, minimum < window {
+      var sum = 0.0
+      var n = 0
+      for i in ratio.indices where ratio[i].isFinite {
+        sum += ratio[i]
+        n += 1
+        if n >= window { break }
+        if n >= minimum && !avg[i].isFinite { avg[i] = sum / Double(n) }
+      }
+    }
     return (ratio, zip(ratio, avg).map { ($0 / $1 - 1) * 100 })
   }
 

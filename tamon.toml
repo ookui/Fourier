@@ -36,6 +36,7 @@ US = "IDX:SPX"
 HK = "IDX:HSI"
 CN = "IDX:CSI300"
 FUT = "IDX:SPX"
+IDX = "IDX:ACWI"          # 指数自身的基准（MSCI 全球，美元计价）；用于各指数的相对强度和基准环境
 [stage]
 ma_weeks = 30
 short_weeks = 10
@@ -43,7 +44,9 @@ long_weeks = 40
 slope_lookback = 4
 slope_flat_pct = 0.15
 confirm_weeks = 2
+base_min_weeks = 13       # 底部区间至少持续的周数，之后收盘突破区间上沿才转入第 2 阶段
 rs_ma_weeks = 52
+rs_min_weeks = 26         # 历史不足 rs_ma_weeks 周时，至少有这么多周才以已有周数的均值计算 MRS
 rs_change_weeks = 13
 breakout_vol_ratio = 2.0
 volume_weeks = 10

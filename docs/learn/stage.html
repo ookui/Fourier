@@ -10,7 +10,7 @@
 <div class="page">
 <div class="crumb"></div>
 <h1>阶段与相对强度：先判断股票处在一生的哪一段</h1>
-<p class="lead">Stan Weinstein 把一只股票的走势分成筑底、上涨、做顶、下跌四段，只用周线和一条 30 周均线判断。Fourier 在此基础上加了连续周收盘确认和 Mansfield 相对强度（MRS）。它是场景要点里分量最重的一项：建仓和加仓都要求“周线第 2 阶段（已确认）”，风控的第一条警示是“周线阶段转为 3 或 4”。</p>
+<p class="lead">Stan Weinstein 把一只股票的走势分成筑底、上涨、做顶、下跌四段，只用周线和一条 30 周均线判断。Fourier 在此基础上按原书加了区间突破与跌破，另加连续周收盘确认和 Mansfield 相对强度（MRS）。它是场景要点里分量最重的一项：建仓和加仓都要求“周线第 2 阶段（已确认）”，风控的第一条警示是“周线阶段转为 3 或 4”。</p>
 
 <section>
 <h2>一张图看四个阶段</h2>
@@ -37,8 +37,15 @@
 <tr><td>上行</td><td>线下</td><td><span class="tag" style="background:var(--cau)">3 做顶</span></td><td>均线还在涨，价格先跌破，常见于顶部第一跌</td></tr>
 <tr><td>下行</td><td>线下</td><td><span class="tag" style="background:var(--neg)">4 下跌</span></td><td>趋势和价格一致向下</td></tr>
 <tr><td>下行</td><td>线上</td><td><span class="tag" style="background:var(--neu)">1 筑底</span></td><td>均线还在跌，价格先站上，常见于底部第一涨</td></tr>
-<tr><td>走平</td><td>任意</td><td>沿用方向</td><td>上一周是 2 或 3 则记 3，否则记 1</td></tr>
+<tr><td>走平</td><td>任意</td><td>沿用方向</td><td>上一周是 2 或 3 则记 3，否则记 1。由区间突破进入第 2 阶段、均线还没上行过时，线上记 2、线下记 1（突破失败）；第 4 阶段对称，线下记 4、线上记 3</td></tr>
 </tbody></table></div>
+<h3>区间突破与跌破</h3>
+<p>Weinstein 在原书中把第 2 阶段的起点放在收盘突破底部区间的阻力，把第 4 阶段的起点放在收盘跌破顶部区间的支撑，均线随后才拐头。引擎在第 1、第 3 阶段记录当前区间：顶部区间从此前上涨的最高点起算，底部区间从此前下跌的最低点起算，区间上沿、下沿取这段时间的周最高价与最低价，不含当周。</p>
+<ul class="pts">
+<li>周收盘高于区间上沿、在均线上方、均线不在下行，当周转入第 2 阶段。从底部突破时，底部区间须已持续 <b class="pv" data-k="base_min_weeks"></b> 周。</li>
+<li>周收盘低于区间下沿、在均线下方、均线不在上行，当周转入第 4 阶段。</li>
+</ul>
+<p>区间突破和跌破当周生效，不再等确认周数；均线判定的切换仍按下面的确认机制。当前区间的上沿、下沿列入价位，并作为建仓的“区间突破参照”和风控的“区间跌破参照”。</p>
 </div>
 <div class="card">
 <h3>自己试一试</h3>
@@ -55,7 +62,7 @@
 
 <section>
 <h2>确认机制：原始判定连续两个完整周不变，阶段才切换</h2>
-<p>均线有滞后，价格在均线附近来回穿越时，原始判定可能一周一变。引擎只在同一个原始判定连续出现 <b id="cw"></b> 个已收盘周后才切换阶段。本周尚未收盘时不累计确认周数，资产页这时显示“疑似进入第 N 阶段”，用警示色标出。</p>
+<p>均线有滞后，价格在均线附近来回穿越时，原始判定可能一周一变。引擎只在同一个原始判定连续出现 <b id="cw"></b> 个已收盘周后才切换阶段。本周尚未收盘时不累计确认周数，资产页这时显示“疑似进入第 N 阶段”，用警示色标出。收盘突破或跌破区间时不经过确认，当周即切换；本周未收盘时同样只显示为“疑似”。</p>
 <div class="card">
 <div class="ctl" style="margin:0 0 8px" id="jumps"></div>
 <div class="fig short"><svg id="strip" role="img" aria-label="原始判定与确认阶段对照"></svg></div>
@@ -102,9 +109,9 @@ MRS = (RS ÷ RS 的 <span class="pv" data-k="rs_ma_weeks"></span> 周均值 − 
 <tr><td>规则核对</td><td>价格在均线上方、均线向上、连续周收盘确认、相对强度为正；第 2 阶段另有“进入阶段时放量”。点击条目在图上突出对应的线。</td></tr>
 <tr><td>事件</td><td>阶段切换、放量突破、MRS 上穿 / 下穿 0、RS 创窗口新高，只列最近 <span class="pv" data-k="event_weeks"></span> 周。</td></tr>
 <tr><td>图层</td><td>MA10、MA30、MA40 周线，阶段背景，阶段切换标记，MRS 副图（相对强度比值默认隐藏）。</td></tr>
-<tr><td>关键价位梯</td><td>MA30 周、MA10 周两条线进入价位梯，参与支撑阻力的合并。</td></tr>
-<tr><td>场景要点</td><td>建仓、加仓：周线第 2 阶段（已确认）、相对强度为正；建仓另要求基准不在第 4 阶段。风控：阶段转为 3 或 4、相对强度转负、基准处于第 4 阶段；MA30 周是“第二道防线”。</td></tr>
-<tr><td>基准环境</td><td>对基准指数自身做同样的阶段分析。基准以自身为参照时 MRS 恒为 0。</td></tr>
+<tr><td>关键价位梯</td><td>MA30 周、MA10 周两条线进入价位梯，参与支撑阻力的合并；处于第 1 或第 3 阶段时，当前区间的上沿、下沿也进入价位梯。</td></tr>
+<tr><td>场景要点</td><td>建仓、加仓：周线第 2 阶段（已确认）、相对强度为正；建仓另要求基准不在第 4 阶段。风控：阶段转为 3 或 4、收盘跌破 30 周均线、相对强度转负、基准处于第 4 阶段；MA30 周是“第二道防线”。第 1 阶段的底部区间上沿列为建仓的“区间突破参照”，第 3 阶段的顶部区间下沿列为风控的“区间跌破参照”。</td></tr>
+<tr><td>基准环境</td><td>对基准指数自身做同样的阶段分析，其 MRS 以该指数的基准计算：恒生指数、标普 500、沪深 300 等指数默认以 MSCI 全球（美元计价）为基准。MSCI 全球以自身为基准，不计算相对强度，也不画 MRS 副图。</td></tr>
 </tbody></table></div>
 </section>
 
@@ -116,7 +123,7 @@ MRS = (RS ÷ RS 的 <span class="pv" data-k="rs_ma_weeks"></span> 周均值 − 
 <section>
 <h2>局限</h2>
 <ol class="pts">
-<li>30 周均线约等于半年多的平均成本，拐头慢。急跌行情里，价格可能已经跌去两成，阶段才从 2 变为 3。风控不能只靠这一项，日线的 SMA50 和财报锚会更早给出警示。</li>
+<li>30 周均线约等于半年多的平均成本，拐头慢。区间跌破能让第 4 阶段早一到三周确认，但急跌行情里，跌破时价格往往已离高点一成以上。Weinstein 的离场主要发生在第 3 阶段：周收盘跌破 30 周线时收紧止损或减仓。场景要点的风控列有“收盘跌破 30 周均线”，日线的 SMA50 和财报锚也会更早给出警示。</li>
 <li>震荡市里价格反复穿越均线，原始判定在 1 和 3 之间来回，确认机制能挡掉一部分，挡不住长时间横盘。横盘越久，阶段标签的参考价值越低。</li>
 <li>MRS 取决于所选基准。港股中概用恒生指数还是恒生科技，结论可能相反；在“编辑资料与基准”里更换基准后，这条曲线和相关规则都会变。</li>
 <li>阶段只描述趋势，不包含估值。处在第 2 阶段的股票可以已经很贵，第 4 阶段的股票也可以基本面在改善。</li>
@@ -149,6 +156,8 @@ const main = canvas('main', (Wd, H) => {
   if ($('o40').checked) o += `<path d="${line(S.long, 0, n - 1, x, y)}" fill="none" stroke="var(--s1)" stroke-dasharray="4 3" stroke-width="1.4"/>`;
   if ($('o10').checked) o += `<path d="${line(S.short, 0, n - 1, x, y)}" fill="none" stroke="var(--s1)" stroke-width="1.4"/>`;
   o += `<path d="${line(S.ma, 0, n - 1, x, y)}" fill="none" stroke="var(--page)" stroke-width="2.4"/>`;
+  const box = R[cur].range;
+  if (box) [box.high, box.low].forEach((v, q) => o += `<line x1="${x(box.anchor) - cw / 2}" x2="${x(cur) + cw / 2}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink)" stroke-dasharray="4 3" stroke-width="1.2"/><text x="${x(box.anchor)}" y="${y(v) + (q ? 13 : -5)}" class="small">区间${q ? '下沿' : '上沿'} ${f2(v)}</text>`);
   S.events.filter(e => e.type === 'stage_change').forEach(e => o += `<circle cx="${x(e.i)}" cy="${y(W[e.i].c)}" r="3.5" fill="var(--card)" stroke="${SC[e.tone]}" stroke-width="2"/>`);
   const vm = Math.max(...W.map(k => k.v)), yv = sc(0, vm, vB, vT);
   W.forEach((k, q) => { const big = brk && q === brk.i; o += `<rect x="${x(q) - cw * 0.35}" y="${yv(k.v)}" width="${Math.max(1, cw * 0.7)}" height="${vB - yv(k.v)}" fill="${big ? 'var(--page)' : 'var(--s1)'}" opacity="${big ? 1 : .45}"/>`; });
@@ -252,8 +261,8 @@ canvas('rsfig', (Wd, H) => {
 
 $('ptab').innerHTML = FX.params('stage', [
   ['ma_weeks', '阶段判断用的长期周均线'], ['short_weeks', '短周均线，只作图层和价位'], ['long_weeks', '更长的周均线，只作图层'],
-  ['slope_lookback', '计算均线斜率的回看周数'], ['slope_flat_pct', '每周斜率在此范围内视为走平（%）'], ['confirm_weeks', '原始判定需连续出现的完整周数'],
-  ['rs_ma_weeks', 'MRS 中 RS 比值的均线周数'], ['rs_change_weeks', '“MRS 变化”的回看周数'], ['breakout_vol_ratio', '放量突破的量比门槛'],
+  ['slope_lookback', '计算均线斜率的回看周数'], ['slope_flat_pct', '每周斜率在此范围内视为走平（%）'], ['confirm_weeks', '按均线判定时，原始判定需连续出现的完整周数'], ['base_min_weeks', '从下跌低点起，底部区间至少持续的周数'],
+  ['rs_ma_weeks', 'MRS 中 RS 比值的均线周数'], ['rs_min_weeks', '历史不足均线周数时，计算 MRS 至少需要的周数（以已有周数的均值为参照）'], ['rs_change_weeks', '“MRS 变化”的回看周数'], ['breakout_vol_ratio', '放量突破的量比门槛'],
   ['volume_weeks', '量比的平均量周数'], ['event_weeks', '事件列表保留的最近周数'],
 ]);
 }

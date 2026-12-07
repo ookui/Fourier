@@ -76,6 +76,20 @@ struct StorageTests {
         }
     }
 
+    @Test func indicesUseTheBroadBenchmark() throws {
+        try workspace { store in
+            let tencent = try store.add("700")
+            let tech = try store.add("HSTECH")
+            var bench: [String: String] = [:]
+            for id in ["IDX:SPX", "IDX:HSI", "IDX:ACWI", tencent, tech] {
+                bench[id] = try store.inst(id)["bench_id"] as? String
+            }
+            #expect(bench == ["IDX:SPX": "IDX:ACWI", "IDX:HSI": "IDX:ACWI", "IDX:ACWI": "IDX:ACWI",
+                              tencent: "IDX:HSI", tech: "IDX:HSI"])
+            #expect(throws: EngineFailure.self) { try store.handleNonAnalysis("delete", ["id":"IDX:ACWI"]) }
+        }
+    }
+
     @Test func editingDeletionAndProtectedBenchmarks() throws {
         try workspace { store in
             let id = try store.add("AAPL")

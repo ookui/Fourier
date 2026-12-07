@@ -64,6 +64,14 @@ struct PlaybookTests {
     }
   }
 
+  @Test func undeterminedItemsAreNotCounted() throws {
+    var by = setup()
+    by["stage"]?["metrics"] = []
+    let sc = try scenarios(by)
+    #expect((sc[0]["verdict"] as? Row)?["label"] as? String == "条件齐备 · 1 项无法判断")
+    #expect((sc[2]["verdict"] as? Row)?["label"] as? String == "无警示 · 1 项无法判断")
+  }
+
   @Test func priceAndScoreBoundaries() throws {
     var by = setup(130)
     by["trend_template"]?["metrics"] = [
@@ -76,7 +84,8 @@ struct PlaybookTests {
     let add = try #require(sc[1]["checks"] as? [Row])
     #expect(add[3]["passed"] as? Bool == false)
     let reduce = try #require(sc[2]["checks"] as? [Row])
-    #expect(reduce[3]["hit"] as? Bool == false)
+    #expect(reduce[1]["hit"] as? Bool == false)
+    #expect(reduce[4]["hit"] as? Bool == false)
     let low = try scenarios(setup(80), close: 80)
     let lines = try #require(low[2]["levels"] as? [Row])
     #expect(lines.first { $0["role"] as? String == "line2" }?["note"] as? String == "周收盘已在此线下方")
@@ -86,6 +95,9 @@ struct PlaybookTests {
     var by = setup()
     by["stage"]?["stage_now"] = ["active": 2, "candidate": 3]
     by["stage"]?["metrics"] = [["key": "mrs", "value": -1.0]]
+    by["stage"]?["levels"] = [
+      ["label": "MA30 周", "price": 104.0], ["label": "顶部区间下沿", "price": 96.0],
+    ]
     by["trend_template"]?["metrics"] = [
       ["key": "score", "value": 5], ["key": "ma_fast", "value": 102.0],
     ]
@@ -100,6 +112,8 @@ struct PlaybookTests {
     let reduce = try #require(sc[2]["checks"] as? [Row])
     #expect(reduce.allSatisfy { $0["hit"] as? Bool == true })
     #expect((sc[2]["verdict"] as? Row)?["tone"] as? String == "negative")
+    let lines = try #require(sc[2]["levels"] as? [Row])
+    #expect(lines.first { $0["role"] as? String == "range_low" }?["price"] as? Double == 96)
     for scenario in try scenarios([:], close: nil, env: nil) {
       #expect((scenario["verdict"] as? Row)?["label"] as? String == "资料不足")
       let checks = try #require(scenario["checks"] as? [Row])

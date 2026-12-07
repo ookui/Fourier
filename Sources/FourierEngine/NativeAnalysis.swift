@@ -207,7 +207,8 @@ final class NativeAnalysis: @unchecked Sendable {
       r["method"] = method
       r["title"] = "市场环境"
       r["notes"] = try [
-        "基准 " + bench, value(source, method: "trend_template").studyString("headline"),
+        "基准 " + source.instrument.studyString("name") + "（" + bench + "）",
+        value(source, method: "trend_template").studyString("headline"),
         value(source, method: "chan_w").studyString("headline"), "市场环境仅使用指数价格与结构，不含市场宽度。",
       ]
     } else {

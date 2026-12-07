@@ -173,7 +173,7 @@ struct Shell: View {
               Text("/").foregroundStyle(.tertiary)
               Button(m.overview["instrument"].text("name", m.id)) { m.drill("summary") }.buttonStyle(.plain)
               Text("/").foregroundStyle(.tertiary)
-              Text(titles[m.method] ?? "")
+              Text((titles[m.method] ?? "") + (m.method == "environment" ? " · " + m.benchmarkLabel : ""))
             } else if m.page == "learn" {
               Image(systemName: "graduationcap")
               Text("指标学习")

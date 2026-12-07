@@ -107,7 +107,14 @@ func lessonKey(_ method: String) -> String {
 }
 
 @MainActor final class Model: ObservableObject {
-  @Published var home = J()
+  @Published var home = J() {
+    didSet {
+      // Remember the appearance so the next launch, and a workspace reopen, paint it before the
+      // configuration arrives instead of flashing the other theme.
+      let theme = home["ui"]["theme"].string
+      if !theme.isEmpty { UserDefaults.standard.set(theme, forKey: "FourierTheme") }
+    }
+  }
   @Published var overview = J()
   @Published var page = "home"
   @Published var id = ""
@@ -193,9 +200,20 @@ func lessonKey(_ method: String) -> String {
     color("control")
   }
 
-  /// The dark interface is the default; [ui.dark] overrides the [ui] colours while it is on.
+  /// Name and code of the current asset's benchmark, shown wherever the 基准 view is on screen.
+  var benchmarkLabel: String {
+    let id = overview["instrument"]["bench_id"].string
+    guard !id.isEmpty else { return "" }
+    let name = rows.first { $0["id"].string == id }?["name"].string ?? ""
+    let code = id.split(separator: ":").last.map(String.init) ?? id
+    return name.isEmpty ? id : name + " " + code
+  }
+
+  /// The light interface is the default; [ui.dark] overrides the [ui] colours while it is on.
+  /// Before the configuration is read, the theme of the last opened workspace is used.
   var dark: Bool {
-    home["ui"]["theme"].string != "light"
+    let theme = home["ui"]["theme"].string
+    return (theme.isEmpty ? UserDefaults.standard.string(forKey: "FourierTheme") : theme) == "dark"
   }
 
   /// One [ui] value, taken from [ui.dark] first while the dark interface is on.
