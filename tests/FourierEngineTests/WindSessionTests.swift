@@ -13,8 +13,7 @@ struct WindSessionTests {
     slowLogin: Bool = false, _ test: (NativeWindSession, NativeStore, URL) async throws -> Void
   ) async throws {
     let fm = FileManager.default
-    let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
+    let repo = TestResources.url
     let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try fm.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: folder) }

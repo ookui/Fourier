@@ -27,7 +27,8 @@ const FX = (() => {
     if (dark) r.dataset.theme = 'dark';
     const up = UI.red_up ? UI.down_color : UI.up_color, dn = UI.red_up ? UI.up_color : UI.down_color;
     const set = {'--up': up, '--dn': dn, '--acc': UI.accent, '--pos': UI.positive, '--neu': UI.neutral, '--cau': UI.caution, '--neg': UI.negative, '--page': MC[method] || UI.accent};
-    if (!dark) Object.assign(set, {'--bg': UI.background, '--ink': UI.ink});
+    Object.assign(set, {'--bg': UI.background, '--ink': UI.ink});
+    if (dark && UI.panel) Object.assign(set, {'--card': UI.panel});
     for (const k in set) if (set[k]) st.setProperty(k, set[k]);
     for (const k in MC) st.setProperty('--m-' + k, MC[k]);
   }

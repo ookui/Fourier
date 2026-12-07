@@ -3,7 +3,7 @@ import Testing
 @testable import FourierEngine
 
 struct ConfigurationTests {
-    let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let project = TestResources.url
 
     @Test func symbolsAcrossMarketsAndAliases() throws {
         let symbols = try NativeSymbols(resources: project)

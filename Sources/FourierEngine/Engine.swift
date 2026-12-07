@@ -27,22 +27,8 @@ public extension Engine {
 }
 
 public func openEngine(root: String, resources: URL, executable: URL?) throws -> any Engine {
-    let environment = ProcessInfo.processInfo.environment
-    switch environment["FOURIER_ENGINE"] ?? "swift" {
-    case "swift":
-        guard let executable else { throw EngineFailure("找不到 Fourier 可执行文件") }
-        return try SwiftEngine(root: root, resources: resources, executable: executable)
-    case "python":
-        let legacy = environment["FOURIER_PYTHON_APP"].map {
-            URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).appendingPathComponent("Contents/Resources")
-        } ?? resources
-        guard FileManager.default.isExecutableFile(atPath: legacy.appendingPathComponent("python/bin/python3.12").path) else {
-            throw EngineFailure("回退需要上一版 Fourier.app，请将 FOURIER_PYTHON_APP 指向旧版应用。")
-        }
-        return try PythonEngine(root: root, resources: legacy)
-    default:
-        throw EngineFailure("未知计算引擎 " + (environment["FOURIER_ENGINE"] ?? ""))
-    }
+    guard let executable else { throw EngineFailure("找不到 Fourier 可执行文件") }
+    return try SwiftEngine(root: root, resources: resources, executable: executable)
 }
 
 /// Enforces the JSON server's existing four concurrent request limit without blocking executor threads.

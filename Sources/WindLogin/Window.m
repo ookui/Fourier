@@ -5,10 +5,6 @@
 void FourierPresentWindLogin(void) {
     NSApplication *app = NSApplication.sharedApplication;
     [app setActivationPolicy:NSApplicationActivationPolicyRegular];
-    NSString *priorName = NSProcessInfo.processInfo.processName;
-    if ([priorName hasPrefix:@"python"]) {
-        NSProcessInfo.processInfo.processName = @"Fourier · Wind 登录";
-    }
     __block NSUInteger attempts = 0;
     NSTimer *timer = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) {
         if (++attempts > 120) { [t invalidate]; return; }

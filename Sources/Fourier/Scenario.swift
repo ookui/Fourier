@@ -71,6 +71,7 @@ struct TagButtonStyle: ButtonStyle {
 
 private struct TagBody: View {
   let configuration: ButtonStyleConfiguration
+  @Environment(\.colorScheme) private var scheme
   let tint: Color
   let filled: Bool
   let raised: Bool
@@ -88,7 +89,8 @@ private struct TagBody: View {
   }
 
   var ink: Color {
-    if filled && !raised { return .white }
+    // Bright dark-theme tints read better with dark text on the filled ground.
+    if filled && !raised { return scheme == .dark ? Color.black.opacity(0.85) : .white }
     return Color.primary.opacity(filled || hovered ? 0.92 : 0.7)
   }
 
@@ -154,6 +156,8 @@ struct ScenarioPanel: View {
   @Binding var selection: String
   @Binding var showLevels: Bool
   let replay: Bool
+  /// Next earnings date; highlighted when it is within two weeks of the latest close.
+  var earnings: (text: String, near: Bool)?
   let onLevel: (String?) -> Void
   let onCheck: (String) -> Void
 
@@ -169,6 +173,11 @@ struct ScenarioPanel: View {
         Spacer()
         Toggle("图上标出价位", isOn: $showLevels).toggleStyle(.checkbox).font(.caption)
           .tint(m.control)
+      }
+      if let e = earnings {
+        Label(e.text, systemImage: "calendar").font(.caption)
+          .foregroundStyle(e.near ? m.color("caution") : Color.secondary)
+          .help("财报公告日前后常有跳空，可能越过失效价。")
       }
       if scenarios.isEmpty {
         Text("等待已收盘行情。更新资产后，这里按建仓、加仓、减仓列出条件与参照价位。")
@@ -306,7 +315,7 @@ struct MethodStrip: View {
   @EnvironmentObject var m: Model
   let card: (String) -> J
   var body: some View {
-    FlowRows(spacing: 8) {
+    FlowRows(spacing: 6) {
       ForEach(Array(methodOrder.enumerated()), id: \.element) { n, key in
         MethodChip(key: key, index: n + 1, card: card(key))
       }
@@ -316,6 +325,7 @@ struct MethodStrip: View {
 
 struct MethodChip: View {
   @EnvironmentObject var m: Model
+  @Environment(\.colorScheme) private var scheme
   let key: String
   let index: Int
   let card: J
@@ -336,20 +346,24 @@ struct MethodChip: View {
   var body: some View {
     let active = m.method == key
     let overlaid = m.overlays.contains(key)
-    let tone = card["status"]["tone"].string
     let tint = m.methodColor(key)
-    HStack(spacing: 4) {
+    // Neutral tab; the method's colour is a dot, and only the selected method is filled.
+    HStack(spacing: 2) {
       Button {
         m.drill(key)
       } label: {
         HStack(spacing: 5) {
-          Circle().fill(active ? Color.white.opacity(0.9) : m.color(tone.isEmpty ? "neutral" : tone))
+          Circle().fill(active ? (scheme == .dark ? Color.black.opacity(0.7) : Color.white.opacity(0.9)) : tint)
             .frame(width: 6, height: 6)
-          Text(titles[key] ?? key).font(.system(size: 12, weight: active ? .semibold : .medium))
+          Text(shortTitles[key] ?? titles[key] ?? key).font(.system(size: 12, weight: active ? .semibold : .medium))
         }
-        .padding(.horizontal, 9).padding(.vertical, 5)
-        .foregroundStyle(active ? Color.white : tint)
-        .background(active ? tint : tint.opacity(hovered ? 0.19 : 0.11), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .foregroundStyle(
+          active ? (scheme == .dark ? Color.black.opacity(0.85) : Color.white) : Color.primary.opacity(hovered ? 0.92 : 0.72)
+        )
+        .background(
+          active ? tint : Color.primary.opacity(hovered ? 0.09 : 0.05), in: RoundedRectangle(cornerRadius: 6)
+        )
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(overlaid ? tint : .clear, lineWidth: 1.2))
         .contentShape(Rectangle())
       }
@@ -362,8 +376,11 @@ struct MethodChip: View {
         Button {
           m.toggleOverlay(key)
         } label: {
-          Text(overlaid ? "✓叠加" : "叠加").font(.system(size: 10))
-            .foregroundStyle(overlaid ? tint : Color.secondary)
+          Image(systemName: overlaid ? "square.stack.3d.up.fill" : "square.stack.3d.up")
+            .font(.system(size: 10))
+            .foregroundStyle(overlaid ? tint : Color.secondary.opacity(0.7))
+            .frame(width: 16, height: 20)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(overlayHelp(overlaid))

@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// 设置与数据 → 配置: tamon.toml as labelled blocks. The engine supplies the blocks
-/// (engine/config_form.py); saving rewrites only the edited keys and keeps comments.
+/// saving rewrites only the edited keys and keeps comments.
 struct ConfigPane: View {
   @EnvironmentObject var m: Model
   @ViewState var form = J()

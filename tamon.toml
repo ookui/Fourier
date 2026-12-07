@@ -82,6 +82,7 @@ recent_weekly = 3
 [levels]
 merge_pct = 1.0
 nearby = 2
+chart_nearby = 3          # 图上默认只画收盘上下各几条价位，其余在“图层 → 显示全部价位”
 [playbook]
 # 建仓 / 加仓 / 减仓场景的条件阈值。只重组现有规则与价位，不产生新指标。
 template_min = 7        # 趋势模板至少成立条数（/8）
@@ -90,21 +91,21 @@ extended_pct = 20.0     # 加仓：收盘高出 SMA50 的上限百分比
 template_weak = 6       # 风控：趋势模板低于此条数记为警示
 warn_many = 3           # 风控：达到此警示数显示为多项警示
 [ui]
-theme = "light"
-palette_version = 4
+theme = "light"           # light 浅色（默认，用下面这组颜色）；dark 深色（配色见 [ui.dark]）
+palette_version = 5
 red_up = false
 min_bars = 8
-up_color = "#1a9a5b"
-down_color = "#d23f31"
-positive = "#395988"
-neutral = "#687785"
-caution = "#A8580A"
-negative = "#9A3B5C"
-accent = "#495AA6"
-control = "#2F6FDB"        # 图上“标出价位”勾选等少量强调
-action = "#3A4556"         # 左栏“我的资产 / 历史案例”选中色
-replay = "#E2711D"         # 回放模式开启时的颜色
-ink = "#383838"
+up_color = "#1F9D55"
+down_color = "#D93A30"
+positive = "#2F6FDB"
+neutral = "#6B7684"
+caution = "#C26A0A"
+negative = "#C23B6B"
+accent = "#D9650A"         # Bloomberg 琥珀加深，保证白底上文字可读
+control = "#D9650A"        # 周期、范围、图层等控件选中色
+action = "#4A5363"         # 左栏数据集切换选中色
+replay = "#E2551B"         # 回放模式开启时的颜色
+ink = "#1E2228"
 background = "#F4F4F5"
 sidebar = "#EBEBED"
 icon_colors = ["#FFFFFF","#F0704F","#B95FD9","#4F8DF0"]   # 三步引导序号色（取纸本图标三条谐波的饱和色）；首项为底色，旧式图标 ribbon 等也用这四色
@@ -129,6 +130,166 @@ reduce = "#E2711D"
 pass = "#2F9E5E"
 fail = "#E2711D"
 warn = "#D64545"
+[ui.dark]
+# 深色界面：三层深色，K 线图纯黑最深，窗口底色居中，面板与侧栏稍亮。主色用 Bloomberg 琥珀。
+# 这里的键覆盖 [ui] 同名颜色；未列出的沿用 [ui]。
+background = "#0E1013"
+sidebar = "#121418"
+panel = "#181B20"         # 面板、卡片底色
+ink = "#E6E8EB"
+accent = "#FB8B1E"
+control = "#FB8B1E"
+action = "#8A93A3"
+replay = "#FF6B2C"
+up_color = "#3CCB6E"
+down_color = "#F0433A"
+positive = "#5B9BF0"
+neutral = "#9AA4AE"
+caution = "#F0A04B"
+negative = "#E0668E"
+[ui.dark.method_colors]
+summary = "#5B9BF0"
+stage = "#9B87F5"
+trend_template = "#4CC38A"
+avwap = "#FF9A4D"
+volume_profile = "#3CC4CF"
+chan_d = "#F06BA0"
+chan_w = "#9AA8BC"
+levels = "#E0B04A"
+environment = "#8FC157"
+[ui.dark.scenario_colors]
+entry = "#4CC38A"
+add = "#5B9BF0"
+reduce = "#FF9A4D"
+pass = "#4CC38A"
+fail = "#FF9A4D"
+warn = "#F06464"
+[ui.chart]
+# 资产页 K 线图，参照 Bloomberg GP 默认外观：黑底、灰色虚线网格；上涨 K 线白色空心，下跌蓝色实心，成交量灰蓝单色。
+# 图内配色与 K 线同一色系：看多 / 上涨一侧用 K 线上涨色，看空 / 下跌一侧用 K 线下跌色（MACD 柱、DIF/DEA、缠论买卖点、阶段底色）；
+# 均线、结构线、价位梯等非涨跌信息用琥珀、品红、青绿、黄等强调色；只有失效价保留红色，作为风险提示。
+# candles：bloomberg 用下面的 candle_up / candle_down；quote 改用 [ui] 涨跌色，跟随“股价涨跌配色”。
+candles = "bloomberg"
+background = "#000000"
+grid = "#3A3A3A"
+axis = "#C8C8C8"           # 坐标轴文字
+text = "#F2F2F2"           # 光标线与图上文字
+candle_up = "#FFFFFF"
+candle_down = "#1F7BFF"
+volume = "#7D8FAF"
+volume_high = "#C9D3E6"    # 放量柱（量超过均量 volume_spike 倍）
+volume_alpha = 0.85
+volume_ma = 50             # 成交量均线窗口（日或周）
+volume_spike = 1.5         # 量 / 均量超过此倍数视为放量，柱子加深
+zone_alpha = 0.16          # 阶段区间、模板成立区间的底色不透明度
+pill = "#FB8B1E"           # 十字光标标签与聚焦日期线
+ruler = "#F5C400"          # ⇧ 拖动测量框（荧光黄，不与 K 线和指标线同色）
+last = "#FFFFFF"           # 右轴最新价标签
+positive = "#D9DCE1"       # 看多一侧：MACD 正柱、买点（与 K 线上涨色同系）；candles = "quote" 时改用 [ui] 涨跌色
+negative = "#2F86FF"       # 看空一侧：MACD 负柱、卖点（与 K 线下跌色同系）
+palette = ["#FB8B1E","#E85AD8","#2EC4B6","#FFD23F","#B79CFF","#9BE15D","#FF9E7A","#A0A0A0"]   # 未列入 roles 的图层按序取色
+stage_zones = ["#6B7280","#D9DCE1","#FB8B1E","#2F86FF"]   # 阶段 1–4
+[ui.chart.light]
+# 白底图表（外观为浅色时使用），覆盖上面的黑底取值。上涨 K 线为深灰空心、下跌为蓝色实心，沿用 Bloomberg 白底图的做法。
+background = "#FFFFFF"
+grid = "#E3E6EA"
+axis = "#5F6670"
+text = "#1E2228"
+candle_up = "#2B2F36"
+candle_down = "#1F6FE5"
+volume = "#9AA7BD"
+volume_high = "#4A5A78"
+volume_alpha = 0.75
+zone_alpha = 0.10
+pill = "#D9650A"
+ruler = "#F2B705"
+last = "#1E2228"
+positive = "#3D4450"
+negative = "#1F6FE5"
+palette = ["#E8710A","#C238B5","#12A091","#B8860B","#7B61D9","#5E9A2C","#D9573A","#7A828E"]
+stage_zones = ["#C3C8CF","#2B2F36","#E8710A","#1F6FE5"]
+[ui.chart.light.roles]
+# 只列与黑底不同的颜色：琥珀、品红、青绿加深，黄色改深金，白色改深灰。
+fast = "#E8710A"
+mid = "#C238B5"
+slow = "#12A091"
+short = "#E8710A"
+ma = "#C238B5"
+long = "#12A091"
+mrs = "#E8710A"
+rs = "#C238B5"
+year_high = "#E8710A"
+year_low = "#E8710A"
+high_gate = "#8A9099"
+low_gate = "#8A9099"
+changes = "#2B2F36"
+earn = "#E8710A"
+prev = "#B8860B"
+high = "#C238B5"
+low = "#12A091"
+year = "#7B61D9"
+ipo = "#8A9099"
+POC = "#E8710A"
+VAH = "#12A091"
+VAL = "#12A091"
+area = "#12A091"
+distribution = "#A9B0BA"
+bi = "#8A9099"
+seg = "#B8860B"
+zs = "#12A091"
+DIF = "#2B2F36"
+DEA = "#1F6FE5"
+macd = "#5A6270"
+full = "#2B2F36"
+ladder = "#D9650A"
+[ui.chart.light.tones]
+# 场景参照价位：上方参照琥珀、回踩与次级支撑石墨灰、失效价红色
+positive = "#D9650A"
+neutral = "#7A828E"
+caution = "#5A6270"
+negative = "#C62F2F"
+[ui.chart.roles]
+# 图层 id → 颜色；叠加图层去掉 overlay_<方法>_ 前缀后查找，_anchor、_sigma1、_sigma2 沿用所属 AVWAP 的颜色。
+# 均线按长短统一：短 琥珀、中 品红、长 青绿。
+fast = "#FB8B1E"
+mid = "#E85AD8"
+slow = "#2EC4B6"
+short = "#FB8B1E"
+ma = "#E85AD8"
+long = "#2EC4B6"
+mrs = "#FB8B1E"
+rs = "#E85AD8"
+zero = "#808080"
+year_high = "#FB8B1E"
+year_low = "#FB8B1E"
+high_gate = "#9A9A9A"
+low_gate = "#9A9A9A"
+full = "#D9DCE1"
+changes = "#F2F2F2"
+earn = "#FB8B1E"
+prev = "#FFD23F"
+high = "#E85AD8"
+low = "#2EC4B6"
+year = "#B79CFF"
+ipo = "#A0A0A0"
+POC = "#FB8B1E"
+VAH = "#2EC4B6"
+VAL = "#2EC4B6"
+area = "#2EC4B6"
+distribution = "#8C8C8C"
+bi = "#A6A6A6"
+seg = "#FFD23F"
+zs = "#2EC4B6"
+DIF = "#F2F2F2"
+DEA = "#2F86FF"
+macd = "#AEB5BF"
+ladder = "#FB8B1E"         # 关键价位梯（位置与标签区分支撑、压力）
+[ui.chart.tones]
+# 场景参照价位：上方参照琥珀、回踩与次级支撑浅灰、失效价红色
+positive = "#FB8B1E"
+neutral = "#A0A0A0"
+caution = "#AEB5BF"
+negative = "#F0433A"
 [ui.icon_styles.paper]
 # 图标：三条谐波 1×、3×、5× 化作翻转的光带在同一中线上叠加，其和（软化的方波）以一条线穿过，方波最大、居主体。
 # tile 图块上下渐变；blend 光带混合（multiply 正片叠底用于浅底，screen 滤色用于深底）；

@@ -50,11 +50,11 @@ struct SyncTests {
     defer { try? fm.removeItem(at: tmp) }
     try fm.createSymbolicLink(
       at: resources.appendingPathComponent("engine"),
-      withDestinationURL: repo.appendingPathComponent("engine"))
+      withDestinationURL: repo.appendingPathComponent("Resources/engine"))
     try fm.createSymbolicLink(
       at: resources.appendingPathComponent("calendars"),
       withDestinationURL: repo.appendingPathComponent("Resources/calendars"))
-    var cfg = try NativeConfig(resources: repo).defaults
+    var cfg = try NativeConfig(resources: TestResources.url).defaults
     var sources = cfg["sources"] as! QuoteRow
     sources["US"] = ["yfinance"]
     sources["wind"] = ["mode": "off"]

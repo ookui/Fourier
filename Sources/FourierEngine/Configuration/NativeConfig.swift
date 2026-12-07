@@ -213,6 +213,42 @@ final class NativeConfig {
             guard let colors = ui[key] as? Table else { throw invalid }
             values += colors.values
         }
+        guard let dark = ui["dark"] as? Table else { throw invalid }
+        values += dark.compactMap { $0.value is Table ? nil : $0.value }
+        for key in ["method_colors", "scenario_colors"] {
+            guard let colors = dark[key] as? Table else { throw invalid }
+            values += colors.values
+        }
+        guard ["light", "dark"].contains(ui["theme"] as? String ?? "") else { throw EngineFailure("外观须为 light 或 dark") }
+        guard let chart = ui["chart"] as? Table else { throw invalid }
+        values += ["background", "grid", "axis", "text", "candle_up", "candle_down", "volume", "volume_high", "pill", "ruler",
+                   "last", "positive", "negative"].map { chart[$0] ?? NSNull() }
+        for key in ["palette", "stage_zones"] {
+            guard let colors = chart[key] as? [Any] else { throw invalid }
+            values += colors
+        }
+        for key in ["roles", "tones"] {
+            guard let colors = chart[key] as? Table else { throw invalid }
+            values += colors.values
+        }
+        guard ["bloomberg", "quote"].contains(chart["candles"] as? String ?? "") else {
+            throw EngineFailure("未知 K 线样式")
+        }
+        // [ui.chart.light] overrides the same keys for the white chart; check every colour in it.
+        func strings(_ table: Table) -> [Any] {
+            table.flatMap { key, value -> [Any] in
+                if let nested = value as? Table { return strings(nested) }
+                if let list = value as? [Any] { return list }
+                return ["volume_alpha", "zone_alpha"].contains(key) ? [] : [value]
+            }
+        }
+        if let light = chart["light"] as? Table { values += strings(light) }
+        for (n, table) in [chart, chart["light"] as? Table ?? [:]].enumerated() {
+            for key in ["volume_alpha", "zone_alpha"] where n == 0 || table[key] != nil {
+                let v = (table[key] as? NSNumber)?.doubleValue ?? .nan
+                guard v > 0 && v <= 1 else { throw EngineFailure("图表不透明度须在 0 到 1 之间") }
+            }
+        }
         guard let styles = ui["icon_styles"] as? [String:Table] else { throw invalid }
         for style in styles.values {
             for key in ["tile", "line"] {

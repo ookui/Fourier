@@ -5,26 +5,8 @@ import SwiftUI
 @main enum FourierMain {
   @MainActor static func main() async {
     let args = CommandLine.arguments
-    if args.dropFirst().first == "--studies-golden" {
-      StudyValidation.serve()
-    } else if args.dropFirst().first == "--wind-worker" {
+    if args.dropFirst().first == "--wind-worker" {
       WindWorker.run(frameworks: Bundle.main.privateFrameworksURL ?? Bundle.main.bundleURL)
-    } else if args.count == 3, args[1] == "--engine-server" {
-      do {
-        let engine = try openEngine(root: args[2], resources: Bundle.main.resourceURL!,
-                                    executable: Bundle.main.executableURL)
-        defer { engine.stop() }
-        while let line = readLine() {
-          var result: [String: Any] = [:]
-          do {
-            let row = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] ?? [:]
-            result["token"] = row["token"]
-            let arguments = try JSONValue(arguments: row["args"] as? [String: Any] ?? [:])
-            result["data"] = try await engine.handle(op: row["op"] as? String ?? "", args: arguments).raw
-          } catch { result["error"] = error.localizedDescription }
-          FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result) + Data([10]))
-        }
-      } catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1) }
     } else {
       FourierApp.main()
     }
@@ -62,6 +44,8 @@ struct FourierApp: App {
           model.editRow = J()
           model.sheet = "add"
         }.keyboardShortcut("n").disabled(model.home["readonly"].flag)
+        Button("快速打开资产…") { model.sheet = "quick" }.keyboardShortcut("k")
+          .disabled(model.fetching || model.rows.isEmpty)
       }
       CommandGroup(replacing: .appSettings) {
         Button("设置…") { model.sheet = "settings" }.keyboardShortcut(",")
@@ -103,6 +87,8 @@ struct FourierApp: App {
 struct Shell: View {
   @EnvironmentObject var m: Model
   @AppStorage("FourierLessonsCollapsed") var lessonsCollapsed = false
+  /// Expanded asset groups in the sidebar, one "g:<name>" entry per group, separated by U+001F.
+  @AppStorage("FourierExpandedGroups") var expandedGroups = ""
   var body: some View {
     NavigationSplitView {
       VStack(alignment: .leading, spacing: 0) {
@@ -120,9 +106,16 @@ struct Shell: View {
               Array(Set(m.rows.filter { !$0["archived"].flag }.map { $0["group_name"].string }))
                 .sorted(), id: \.self
             ) { g in
-              nav(groupTitle(g), "folder", isList && !m.archive && m.group == g,
-                  count: m.rows.filter { !$0["archived"].flag && $0["group_name"].string == g }.count,
-                  indent: true) { m.showHome(g) }
+              let items = m.rows.filter { !$0["archived"].flag && $0["group_name"].string == g }
+              groupRow(g, items: items)
+              if items.count > 1, isExpanded(g) {
+                ForEach(items, id: \.selfID) { row in
+                  nav(row.text("name", row.selfID), "", m.page == "asset" && m.id == row.selfID,
+                      leading: 52, help: row.selfID) {
+                    Task { await m.open(row.selfID, inGroup: g) }
+                  }.contextMenu { RowMenu(row: row) }
+                }
+              }
             }
             nav("归档", "archivebox", m.archive, count: m.rows.filter { $0["archived"].flag }.count) {
               m.showHome(archived: true)
@@ -208,7 +201,7 @@ struct Shell: View {
       }
     }
     .tint(m.accent)
-    .preferredColorScheme(m.home["ui"]["theme"].string == "dark" ? .dark : .light)
+    .preferredColorScheme(m.dark ? .dark : .light)
     .sheet(
       isPresented: Binding(
         get: { !m.sheet.isEmpty },
@@ -222,6 +215,8 @@ struct Shell: View {
         SettingsPane()
       } else if m.sheet == "guide" {
         GuideSheet()
+      } else if m.sheet == "quick" {
+        QuickOpen()
       } else {
         InstrumentForm(edit: m.sheet == "edit")
       }
@@ -270,21 +265,60 @@ struct Shell: View {
     m.page == "home" || m.page == "archive"
   }
 
+  /// Sidebar row. An empty icon leaves the image out; `disclosure` adds a chevron that points down when expanded.
   func nav(
-    _ text: String, _ icon: String, _ active: Bool, count: Int? = nil, indent: Bool = false,
-    tint: Color? = nil, _ action: @escaping () -> Void
+    _ text: String, _ icon: String, _ active: Bool, count: Int? = nil, leading: CGFloat = 9,
+    tint: Color? = nil, disclosure: Bool? = nil, help: String = "", _ action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack {
-        Image(systemName: icon).frame(width: 19).foregroundStyle(active ? m.accent : (tint ?? .primary))
-        Text(text)
-        Spacer()
+        if !icon.isEmpty {
+          Image(systemName: icon).frame(width: 19).foregroundStyle(active ? m.accent : (tint ?? .primary))
+        }
+        Text(text).lineLimit(1).truncationMode(.tail)
+        Spacer(minLength: 4)
         if let count { Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
-      }.padding(.leading, indent ? 25 : 9).padding(.trailing, 9).padding(.vertical, 7).contentShape(Rectangle())
+        if let disclosure {
+          Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.secondary).rotationEffect(.degrees(disclosure ? 90 : 0))
+        }
+      }.padding(.leading, leading).padding(.trailing, 9).padding(.vertical, 7).contentShape(Rectangle())
     }.buttonStyle(.plain).background(
       active ? m.accent.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6)
     ).hoverHighlight(radius: 6, strength: active ? 0.03 : 0.05)
     .foregroundStyle(active ? m.accent : .primary)
+    .help(help)
+  }
+
+  /// A group folder: with several assets it expands or collapses in place; with one asset it opens that asset.
+  @ViewBuilder
+  func groupRow(_ g: String, items: [J]) -> some View {
+    if items.count > 1 {
+      let expanded = isExpanded(g)
+      nav(groupTitle(g), expanded ? "folder.fill" : "folder", isList && !m.archive && m.group == g,
+          count: items.count, leading: 25, disclosure: expanded, help: expanded ? "收起" : "展开") {
+        withAnimation(.easeInOut(duration: 0.15)) { toggleGroup(g) }
+      }
+    } else if let only = items.first {
+      nav(groupTitle(g), "folder", m.page == "asset" && m.id == only.selfID, count: 1, leading: 25,
+          help: "打开 " + only.text("name", only.selfID)) {
+        Task { await m.open(only.selfID, inGroup: g) }
+      }
+    }
+  }
+
+  private var expandedSet: Set<String> {
+    Set(expandedGroups.split(separator: "\u{1F}").map(String.init))
+  }
+
+  func isExpanded(_ g: String) -> Bool {
+    expandedSet.contains("g:" + g)
+  }
+
+  func toggleGroup(_ g: String) {
+    var set = expandedSet
+    if set.remove("g:" + g) == nil { set.insert("g:" + g) }
+    expandedGroups = set.sorted().joined(separator: "\u{1F}")
   }
 }
 
@@ -346,9 +380,10 @@ struct SectionTitle: View {
 }
 
 struct PanelModifier: ViewModifier {
+  @EnvironmentObject var m: Model
   func body(content: Content) -> some View {
     content.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
-      Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 11)
+      m.surface, in: RoundedRectangle(cornerRadius: 11)
     ).overlay(RoundedRectangle(cornerRadius: 11).stroke(.primary.opacity(0.085), lineWidth: 1))
   }
 }

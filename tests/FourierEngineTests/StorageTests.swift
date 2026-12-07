@@ -4,7 +4,7 @@ import Testing
 @testable import FourierEngine
 
 struct StorageTests {
-    private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    private let resources = TestResources.url
 
     private func workspace(_ run: (NativeStore) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -10,7 +10,7 @@ struct CalendarTests {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
     do {
-      for (key, source) in [("calendars", "Resources/calendars"), ("engine", "engine")] {
+      for (key, source) in [("calendars", "Resources/calendars"), ("engine", "Resources/engine")] {
         try FileManager.default.createSymbolicLink(
           at: temp.appendingPathComponent(key),
           withDestinationURL: root.appendingPathComponent(source))

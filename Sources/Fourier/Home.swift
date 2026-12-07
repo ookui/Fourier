@@ -291,7 +291,7 @@ struct HomeView: View {
         }
       }
     }
-    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+    .background(m.surface, in: RoundedRectangle(cornerRadius: 8))
     .focusable()
     .focused($listFocused)
     .focusEffectDisabled()

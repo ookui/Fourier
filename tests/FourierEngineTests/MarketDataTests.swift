@@ -43,7 +43,7 @@ struct MarketDataTests {
     #expect(results[0]["announce_date"] as? String == "2026-11-18")
   }
 
-  @Test func recordedYahooResponseMatchesPythonRows() throws {
+  @Test func recordedYahooResponseRows() throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
     let bytes = try Data(

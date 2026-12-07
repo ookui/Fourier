@@ -80,6 +80,35 @@ struct Workbench: View {
     }
   }
 
+  /// Earnings dates and custom anchors for the time axis.
+  var chartMarks: [ChartMark] {
+    let timing = ["bmo": " 盘前", "amc": " 盘后"]
+    return result["earnings"].array.map {
+      ChartMark(
+        date: $0["announce_date"].string, kind: "earning",
+        text: "财报 " + $0["period"].string + (timing[$0["timing"].string] ?? ""))
+    } + result["anchors"].array.map {
+      ChartMark(date: $0["date"].string, kind: "anchor", text: "锚点 " + $0["label"].string)
+    }
+  }
+
+  /// The active scenario's invalidation price, for the ruler's risk and R multiple.
+  var stopPrice: Double? {
+    activeScenario?["levels"].array.first { ["support", "defend", "line1"].contains($0["role"].string) }?["price"]
+      .number
+  }
+
+  /// The next earnings date after the latest bar, and whether it falls within two weeks.
+  var nextEarnings: (text: String, near: Bool)? {
+    let latest = result["bars"].array.last?["date"].string ?? ""
+    guard !latest.isEmpty,
+      let next = result["earnings"].array.map({ $0["announce_date"].string }).filter({ $0 > latest }).min(),
+      let a = parseDay(latest), let b = parseDay(next)
+    else { return nil }
+    let days = Calendar(identifier: .gregorian).dateComponents([.day], from: a, to: b).day ?? 0
+    return ("下次财报 " + next + "，距最新收盘 \(days) 天", days <= 14)
+  }
+
   /// Scenario reference prices drawn as labelled horizontal lines.
   var scenarioLayers: [J] {
     guard showLevels, let sc = activeScenario, currentMethod != "environment" else { return [] }
@@ -89,7 +118,7 @@ struct Workbench: View {
       return J([
         "id": "pb_" + l["role"].string, "type": "hline", "label": l["label"].string, "pane": "main",
         "data": [["value": price]],
-        "style": ["hex": m.home["ui"][roleTone(l["role"].string)].string, "tag": tag, "noscale": true, "width": 1.1],
+        "style": ["hex": m.chartTone(roleTone(l["role"].string)), "tag": tag, "noscale": true, "width": 1.1],
       ] as [String: Any])
     }
   }
@@ -133,6 +162,8 @@ struct Workbench: View {
       } else {
         EntryForm(kind: form, method: currentMethod, asset: m.id, day: chosen, row: record) {
           revision += 1
+          // Picking is one-shot: after the form closes, clicks toggle the crosshair again.
+          if form == "anchor" { anchorMode = false }
           form = ""
         }
       }
@@ -261,7 +292,7 @@ struct Workbench: View {
             record = J()
             form = "anchor"
           }
-        })
+        }, marks: chartMarks, stop: stopPrice)
       legend
     }.panel()
   }
@@ -274,6 +305,15 @@ struct Workbench: View {
       Toggle("场景参照价位", isOn: $showLevels)
       Divider()
       if currentMethod == "levels" {
+        // Levels beyond the nearest few on each side start hidden; one switch shows them all.
+        let extra = allLayers.filter { $0["style"]["hidden"].flag }
+        if !extra.isEmpty {
+          Toggle(
+            "显示全部价位（另有 \(extra.count) 条）",
+            isOn: Binding(
+              get: { extra.allSatisfy(enabled) },
+              set: { on in for item in extra where enabled(item) != on { toggle(item) } }))
+        }
         Menu("按来源切换") {
           ForEach(
             methods.filter { method in
@@ -300,16 +340,15 @@ struct Workbench: View {
   }
 
   var legend: some View {
-    let colors = m.home["ui"]["palette"].array
-    return ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 10) {
         ForEach(Array(allLayers.filter(enabled).enumerated()), id: \.element.layerID) { n, l in
           HStack(spacing: 4) {
-            Circle().fill(
-              colors.isEmpty
-                ? m.accent
-                : Color(hex: colors[Int(l["style"]["colorIndex"].number ?? Double(n)) % colors.count].string)
-            ).frame(width: 6, height: 6)
+            // Same colour as the chart draws it ([ui.chart.roles], then the chart palette).
+            // A thin ring keeps white and yellow chart colours visible on the light panel.
+            Circle().fill(m.layerColor(l, index: n))
+              .overlay(Circle().stroke(Color.primary.opacity(0.35), lineWidth: 0.5))
+              .frame(width: 7, height: 7)
             Text(l["label"].string)
           }
         }
@@ -384,7 +423,7 @@ struct Workbench: View {
           if !tipDismissed { tip }
           ScenarioPanel(
             playbook: playbook, selection: $scenario, showLevels: $showLevels,
-            replay: !asof.isEmpty,
+            replay: !asof.isEmpty, earnings: nextEarnings,
             onLevel: { role in
               highlight = role.map { ["pb_" + $0] } ?? []
             },

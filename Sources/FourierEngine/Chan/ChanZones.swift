@@ -1,5 +1,5 @@
 // Adapted from chan.py, 7d123abd085e00a2949667d5fe6abfe4f6c934d7.
-// Copyright (c) 2022 Memos. MIT License (vendor/chanpy/LICENSE).
+// Copyright (c) 2022 Memos. MIT License (Resources/licenses/chan.py-LICENSE).
 import Foundation
 
 struct ChanZone {

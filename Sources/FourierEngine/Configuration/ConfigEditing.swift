@@ -47,7 +47,7 @@ extension NativeConfig {
     func migrated(_ text: String, _ parsed: Table) throws -> String {
         let ui = parsed["ui"] as? Table ?? [:]
         let version = (ui["palette_version"] ?? 1) as? Int
-        guard let version, (1...3).contains(version), let template = defaults["ui"] as? Table else { return text }
+        guard let version, (1...4).contains(version), let template = defaults["ui"] as? Table else { return text }
         var old: [(String, String)] = []
         if version == 1 {
             old = [("accent","#176B73"),("background","#F5F6F3"),("ink","#21323C"),
@@ -69,7 +69,7 @@ extension NativeConfig {
         if ui["icon_style"] as? String == "ribbon", let new = template["icon_style"] as? String {
             changes.append(("icon_style", try Self.stringLiteral(new)))
         }
-        changes.append(("palette_version", String(template["palette_version"] as? Int ?? 4)))
+        changes.append(("palette_version", String(template["palette_version"] as? Int ?? 5)))
         return try Self.edit(text, section: "ui", changes: changes, ui: true)
     }
 

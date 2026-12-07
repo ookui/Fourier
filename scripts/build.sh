@@ -46,7 +46,7 @@ else
   bin=$(swift build "${build_flags[@]}" --show-bin-path)
 
   out="$scratch/$app/Contents"
-  mkdir -p "$out/MacOS" "$out/Frameworks" "$out/Resources/docs" "$out/Resources/engine/data" "$out/Resources/licenses"
+  mkdir -p "$out/MacOS" "$out/Frameworks" "$out/Resources/docs" "$out/Resources/licenses"
   cp "$bin/Fourier" "$out/MacOS/"
   cp scripts/Info.plist "$out/"
   "$bin/FourierIcon" tamon.toml "$out/Resources/Fourier.icns"
@@ -65,16 +65,11 @@ else
   fi
   bash scripts/package-market-curl.sh "$out"
 
-  # Whitelist runtime inputs. Workspaces, development Python, tests and goldens stay on the build host.
+  # Whitelist runtime inputs. Workspaces and tests stay on the build host.
   cp tamon.toml "$out/Resources/"
-  cp engine/schema.sql "$out/Resources/engine/"
-  cp engine/data/*.json "$out/Resources/engine/data/"
-  mkdir -p "$out/Resources/engine/data/cases"
-  cp engine/data/cases/*.json engine/data/cases/*.csv "$out/Resources/engine/data/cases/"
-  cp -R Resources/calendars Resources/market-data "$out/Resources/"
+  cp -R Resources/engine Resources/calendars Resources/market-data "$out/Resources/"
   cp -R docs/methods "$out/Resources/docs/"
   cp -R docs/learn "$out/Resources/"
-  cp vendor/chanpy/LICENSE "$out/Resources/licenses/chan.py-LICENSE"
   cp Resources/licenses/* "$out/Resources/licenses/"
   tomlkit="$PWD/.build/checkouts/TOMLKit"
   cp "$tomlkit/LICENSE" "$out/Resources/licenses/TOMLKit-LICENSE"
@@ -88,7 +83,7 @@ fi
 codesign --verify --deep --strict "$scratch/$app"
 unzip -tq "$scratch/$archive"
 if [[ $publish == 1 ]]; then
-  # Retain both previous files together, including a Python fallback when upgrading from 1.2.
+  # Retain both previous files together.
   previous=$(mktemp -d "$PWD/.build/prior-release.XXXXXX")
   [[ ! -e "$destination/$app" ]] || mv "$destination/$app" "$previous/$app"
   if [[ -e "$destination/$archive" ]] && ! mv "$destination/$archive" "$previous/$archive"; then

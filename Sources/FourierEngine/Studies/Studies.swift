@@ -46,7 +46,9 @@ extension Studies {
         groups.append([level])
       }
     }
-    for (index, group) in groups.enumerated() {
+    var prices: [Double] = []
+    var sourceCounts: [Int] = []
+    for group in groups {
       let nearest = group.min {
         abs($0.studyNumber("price") - close) < abs($1.studyNumber("price") - close)
       }!
@@ -59,7 +61,31 @@ extension Studies {
         "distance": (price / close - 1) * 100, "kind": price < close ? "support" : "resistance",
         "members": group,
       ])
-      ladder.hline("level\(index)", name, price)
+      prices.append(price)
+      sourceCounts.append(sources.count)
+    }
+    // Chart lines: supports S1, S2… downward and resistances R1, R2… upward from the close.
+    // Only the nearest chart_nearby on each side show by default; the rest start hidden.
+    var ranks = [Int: (side: String, n: Int)]()
+    let below = prices.indices.filter { prices[$0] < close }.sorted { prices[$0] > prices[$1] }
+    let above = prices.indices.filter { prices[$0] >= close }.sorted { prices[$0] < prices[$1] }
+    for (n, i) in below.enumerated() { ranks[i] = ("S", n + 1) }
+    for (n, i) in above.enumerated() { ranks[i] = ("R", n + 1) }
+    let shown = max(1, p.studyInt("chart_nearby"))
+    for (index, group) in groups.enumerated() {
+      let rank = ranks[index] ?? ("R", Int.max)
+      let labels = group.map { $0.studyString("label") }
+      let names =
+        labels.count > 2
+        ? labels.prefix(2).joined(separator: " / ") + " 等 \(labels.count) 项" : labels.joined(separator: " / ")
+      ladder.layer(
+        "level\(index)", labels.joined(separator: " / "), "hline", [["value": prices[index]]],
+        style: [
+          "tag": rank.side + String(rank.n) + " " + fmt(prices[index]) + " · " + names,
+          "tone": rank.side == "S" ? "support" : "resistance",
+          // Distinct methods agreeing on the price: 1 thin dashed, 2 solid, 3 or more thick.
+          "strength": sourceCounts[index], "hidden": rank.n > shown,
+        ])
     }
     let nearby = p.studyInt("nearby")
     let supports = ladder.levels.reversed().filter { $0.studyNumber("price") < close }.prefix(

@@ -170,6 +170,8 @@ struct EntryForm: View {
     }.padding(22).frame(width: 430).onAppear {
       date = parseDay(day) ?? Date()
       label = kind == "earning" ? row["period"].string : row["label"].string
+      // A new anchor gets a default name so 保存 is available at once; the name stays editable.
+      if kind == "anchor", row.empty, label.isEmpty { label = "锚点 " + day }
       note = row[kind == "note" ? "body_md" : "note"].string
       timing = row.text("timing", "unknown")
     }
@@ -421,7 +423,8 @@ struct SettingsPane: View {
         Text(error).foregroundStyle(.red)
       }
       Spacer(minLength: 0)
-    }.padding(23).frame(width: tab == "配置" ? 900 : 620, height: tab == "配置" ? 660 : 460).task {
+    // One size for every tab, so switching tabs does not resize the sheet; content sits at the top.
+    }.padding(23).frame(width: 900, height: 660, alignment: .topLeading).task {
       do {
         s = try await m.call("settings")
         config = s["config"].string

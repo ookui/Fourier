@@ -193,14 +193,51 @@ func lessonKey(_ method: String) -> String {
     color("control")
   }
 
+  /// The dark interface is the default; [ui.dark] overrides the [ui] colours while it is on.
+  var dark: Bool {
+    home["ui"]["theme"].string != "light"
+  }
+
+  /// One [ui] value, taken from [ui.dark] first while the dark interface is on.
+  func uiValue(_ key: String, in table: String? = nil) -> J {
+    let base = table.map { home["ui"][$0] } ?? home["ui"]
+    if dark {
+      let override = table.map { home["ui"]["dark"][$0] } ?? home["ui"]["dark"]
+      if !override[key].string.isEmpty { return override[key] }
+    }
+    return base[key]
+  }
+
   func color(_ key: String) -> Color {
     var resolved = key
     if home["ui"]["red_up"].flag {
       if key == "up_color" { resolved = "down_color" }
       if key == "down_color" { resolved = "up_color" }
     }
-    let value = home["ui"][resolved].string
+    let value = uiValue(resolved).string
     return value.isEmpty ? .accentColor : Color(hex: value)
+  }
+
+  /// Ground of panels and cards: [ui.dark] panel when dark, the system control colour when light.
+  var surface: Color {
+    let hex = uiValue("panel").string
+    return dark && !hex.isEmpty ? Color(hex: hex) : Color(nsColor: .controlBackgroundColor)
+  }
+
+  /// [ui] with the [ui.dark] colours merged in while dark, for the lesson pages.
+  var themedUI: [String: Any] {
+    var ui = home["ui"].object
+    guard dark else { return ui }
+    for (key, value) in home["ui"]["dark"].object {
+      if let table = value as? [String: Any] {
+        var merged = ui[key] as? [String: Any] ?? [:]
+        merged.merge(table) { _, new in new }
+        ui[key] = merged
+      } else {
+        ui[key] = value
+      }
+    }
+    return ui
   }
 
   private var opening = UUID()
@@ -215,15 +252,99 @@ func lessonKey(_ method: String) -> String {
     engine = nil
   }
 
+  /// Chart appearance from [ui.chart]: a Bloomberg-style dark canvas.
+  var chart: J {
+    home["ui"]["chart"]
+  }
+
+  /// One [ui.chart] value; with the light interface, [ui.chart.light] is read first.
+  /// `table` names a nested table such as roles or tones.
+  func chartValue(_ key: String, in table: String? = nil) -> J {
+    if !dark {
+      let light = table.map { chart["light"][$0] } ?? chart["light"]
+      if !light[key].empty { return light[key] }
+    }
+    return (table.map { chart[$0] } ?? chart)[key]
+  }
+
+  func chartColor(_ key: String, _ fallback: String) -> Color {
+    let hex = chartValue(key).string
+    return Color(hex: hex.isEmpty ? fallback : hex)
+  }
+
+  func chartNumber(_ key: String, _ fallback: Double) -> Double {
+    chartValue(key).number ?? fallback
+  }
+
+  /// Colour of a chart role, or "" when [ui.chart.roles] does not list it.
+  func chartRole(_ key: String) -> String {
+    chartValue(key, in: "roles").string
+  }
+
+  /// Bullish and bearish meaning on the chart (MACD bars, buy / sell marks), in the candles' colour family.
+  /// With candles = "quote" it follows the quote colours of [ui], including 红涨绿跌.
+  func chartTrend(up: Bool) -> Color {
+    if chart["candles"].string == "quote" { return color(up ? "up_color" : "down_color") }
+    return up ? chartColor("positive", "#3D4450") : chartColor("negative", "#1F6FE5")
+  }
+
+  /// Scenario reference price colours on the dark chart, from [ui.chart.tones].
+  func chartTone(_ key: String) -> String {
+    let hex = chartValue(key, in: "tones").string
+    return hex.isEmpty ? uiValue(key).string : hex
+  }
+
+  /// One fallback colour from the chart palette.
+  func chartPalette(_ n: Int) -> Color {
+    var colors = chartValue("palette").array.map(\.string)
+    if colors.isEmpty { colors = home["ui"]["palette"].array.map(\.string) }
+    guard !colors.isEmpty else { return accent }
+    return Color(hex: colors[((n % colors.count) + colors.count) % colors.count])
+  }
+
+  /// Colour of one chart layer: its own style colour, its role in [ui.chart.roles], or the chart palette.
+  func layerColor(_ layer: J, index n: Int) -> Color {
+    let hex = layer["style"]["hex"].string
+    if !hex.isEmpty { return Color(hex: hex) }
+    // Ladder levels share one accent colour; position and the S / R label tell support from resistance.
+    if !layer["style"]["tone"].string.isEmpty {
+      let hex = chartRole("ladder")
+      return Color(hex: hex.isEmpty ? "#D9650A" : hex)
+    }
+    for key in layerRoleKeys(layer["id"].string) {
+      let role = chartRole(key)
+      if !role.isEmpty { return Color(hex: role) }
+    }
+    return chartPalette(Int(layer["style"]["colorIndex"].number ?? Double(n)))
+  }
+
+  /// Role keys for a layer id: overlay prefixes removed; AVWAP anchors and bands share their curve's key.
+  func layerRoleKeys(_ id: String) -> [String] {
+    var base = id
+    if base.hasPrefix("overlay_") {
+      let rest = String(base.dropFirst("overlay_".count))
+      for method in (methods + ["environment"]).sorted(by: { $0.count > $1.count })
+      where rest.hasPrefix(method + "_") {
+        base = String(rest.dropFirst(method.count + 1))
+        break
+      }
+    }
+    var keys = [base]
+    for suffix in ["_anchor", "_sigma1", "_sigma2"] where base.hasSuffix(suffix) {
+      keys.append(String(base.dropLast(suffix.count)))
+    }
+    return keys
+  }
+
   /// Tana-style colour of one analysis method, from [ui.method_colors].
   func methodColor(_ key: String) -> Color {
-    let hex = home["ui"]["method_colors"][key].string
+    let hex = uiValue(key, in: "method_colors").string
     return hex.isEmpty ? accent : Color(hex: hex)
   }
 
   /// Scenario and state colours from [ui.scenario_colors].
   func tag(_ key: String) -> Color {
-    let hex = home["ui"]["scenario_colors"][key].string
+    let hex = uiValue(key, in: "scenario_colors").string
     return hex.isEmpty ? accent : Color(hex: hex)
   }
 
@@ -318,9 +439,10 @@ func lessonKey(_ method: String) -> String {
     visit(ResearchLocation(page: "learn", group: group, lesson: key))
   }
 
-  func open(_ target: String) async {
+  /// Opens an asset. `inGroup` sets the breadcrumb group, e.g. when picked from a sidebar folder.
+  func open(_ target: String, inGroup: String? = nil) async {
     let e = engine
-    visit(ResearchLocation(page: "asset", group: group, id: target))
+    visit(ResearchLocation(page: "asset", group: inGroup ?? group, id: target))
     await loadOverview(target)
     guard id == target, engine === e, !home["readonly"].flag else { return }
     await synchronize(target, withBenchmark: true, live: true)

@@ -12,7 +12,7 @@ struct LessonView: View {
   }
 
   var config: String {
-    let obj: [String: Any] = ["ui": m.home["ui"].object, "params": m.home["params"].object]
+    let obj: [String: Any] = ["ui": m.themedUI, "params": m.home["params"].object]
     guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]) else {
       return "{}"
     }
