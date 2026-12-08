@@ -78,8 +78,11 @@ final class NativeWindSession: @unchecked Sendable {
     func query(_ op: String, _ code: String, _ fields: String, _ options: String = "") throws
       -> WindReply
     {
+      // Before the index launched, Wind's back-calculated levels have no trading volume.
+      let historyStart = op == "wsd" && code == "CI005834.WI" ? max(start, "2019-12-02") : start
+      if op == "wsd", historyStart > end { throw EngineFailure("此区间无完整日线") }
       let args: StoreRow = [
-        "code": code, "fields": fields, "options": options, "start": start, "end": end,
+        "code": code, "fields": fields, "options": options, "start": historyStart, "end": end,
       ]
       let requested = fields.components(separatedBy: ",")
       let reply: WindReply

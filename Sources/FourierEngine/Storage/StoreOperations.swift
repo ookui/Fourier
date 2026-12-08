@@ -16,19 +16,25 @@ extension NativeStore {
     @discardableResult
     func add(_ query: String, name: String = "", group: String = "观察", bench: String = "",
              listDate: String? = nil, currency: String? = nil) throws -> String {
-        let id = try catalog.parse(query)
-        let symbol = try catalog.resolve(id)
+        let canonical = try catalog.parse(query)
+        let symbol = try catalog.resolve(canonical)
         let region = symbol["region"] as? String ?? ""
         var benchmark = try bench.isEmpty ? defaultBenchmarks[region] ?? "" : catalog.parse(bench)
         // An index would otherwise be its own market's default and measure itself: it takes the
         // broader index benchmark, which alone stays its own benchmark.
         if bench.isEmpty, let broad = defaultBenchmarks["IDX"], !broad.isEmpty {
-            if id == broad { benchmark = id } else if benchmark == id { benchmark = broad }
+            if canonical == broad { benchmark = canonical } else if benchmark == canonical { benchmark = broad }
         }
         guard benchmark.hasPrefix("IDX:") else { throw EngineFailure("基准须为预置指数") }
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let groupName = group.trimmingCharacters(in: .whitespacesAndNewlines)
         return try transaction {
+            // Retain the original primary key and all annotations in older workspaces.
+            var id = canonical
+            if canonical.hasPrefix("US:") {
+                id = try one("SELECT id FROM instruments WHERE id IN (?, ?) ORDER BY id LIMIT 1",
+                             [canonical, canonical + ".US"])["id"] as? String ?? canonical
+            }
             try execute("""
                 INSERT INTO instruments(id,market,code,name,currency,list_date,exchange,bench_id,group_name)
                 VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET archived=0
@@ -68,7 +74,8 @@ extension NativeStore {
         }
         let cfg = config
         let params = cfg.filter { ["stage", "trend", "avwap", "profile", "chan", "levels", "playbook"].contains($0.key) }
-        var result: StoreRow = ["rows": list, "benchmarks": benchmarks, "root": root.path, "database": path.path,
+        let indexOptions = catalog.indexOrder.map { ["id": "IDX:" + $0, "name": catalog.indices[$0]![4]] }
+        var result: StoreRow = ["rows": list, "benchmarks": benchmarks, "index_options": indexOptions, "root": root.path, "database": path.path,
                 "warning": warning, "readonly": readonly, "training": training,
                 "refresh_minutes": (cfg["sync"] as? StoreRow)?["refresh_minutes"] ?? NSNull(),
                 "ui": cfg["ui"] ?? NSNull(), "params": params]

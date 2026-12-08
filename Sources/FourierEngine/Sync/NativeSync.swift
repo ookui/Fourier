@@ -41,7 +41,16 @@ actor NativeSync {
   var options: QuoteRow { store.config["sync"] as? QuoteRow ?? [:] }
   var sources: QuoteRow { store.config["sources"] as? QuoteRow ?? [:] }
   var windEnabled: Bool { (sources["wind"] as? QuoteRow)?["mode"] as? String != "off" }
-  var liveSources: [String] { windEnabled ? ["windpy", "yfinance"] : ["yfinance"] }
+  private func supported(_ sources: [String], for id: String) -> [String] {
+    guard id.hasPrefix("IDX:"), let fields = store.catalog.indices[String(id.dropFirst(4))] else {
+      return sources
+    }
+    return sources.filter { ($0 != "akshare" || !fields[2].isEmpty) && ($0 != "yfinance" || !fields[3].isEmpty) }
+  }
+
+  private func liveSources(_ id: String) -> [String] {
+    supported(windEnabled ? ["windpy", "yfinance"] : ["yfinance"], for: id)
+  }
 
   func sync(
     _ id: String, mode: String = "incremental", source: String? = nil, live: Bool = false,
@@ -70,7 +79,7 @@ actor NativeSync {
     var rows = [QuoteRow]()
     var used = ""
     if let first = want.first {
-      for src in liveSources {
+      for src in liveSources(id) {
         do {
           let returned = try await fetch(src, id, "live", first, end) as? [QuoteRow] ?? []
           var byDay = [String: QuoteRow]()
@@ -112,7 +121,7 @@ actor NativeSync {
       day > (try store.state(id)["last_bar_date"] as? String ?? "")
     else { return "" }
     var errors = [String]()
-    for src in liveSources {
+    for src in liveSources(id) {
       do {
         let rows = try await fetch(src, id, "live", day, day) as? [QuoteRow] ?? []
         guard
@@ -147,7 +156,7 @@ actor NativeSync {
         errors.append(src + " · " + error.localizedDescription)
       }
     }
-    return "盘中报价失败：" + errors.joined(separator: "；")
+    return errors.isEmpty ? "未启用此资产的盘中行情源" : "盘中报价失败：" + errors.joined(separator: "；")
   }
 
   private func history(_ id: String, mode: String, requested: String?, end: String) async throws
@@ -165,7 +174,8 @@ actor NativeSync {
       return "已是最新"
     }
     let before = try store.frame(id)
-    let legacy = primary == "bridge" || primary == "历史样本"
+    let fromSnapshot = primary == MarketAdapters.windSnapshot
+    let legacy = primary == "bridge" || primary == "历史样本" || fromSnapshot
     let fullRequest = last == nil || mode == "full" || requested != nil || legacy || backfill
     let overlap = options["overlap_days"] as? Int ?? 5
     let begin =
@@ -175,8 +185,11 @@ actor NativeSync {
       ? "数据源切换" : backfill && mode != "full" ? "补齐早期历史" : last != nil ? "强制全量" : "首次下载"
     let source = requested ?? (legacy ? nil : primary)
     let list = source.map { [$0] } ?? (sources[market] as? [String] ?? [])
-    let candidates = list.compactMap {
+    var candidates = (requested == nil ? supported(list, for: id) : list).compactMap {
       ($0 == "wind" || $0 == "windpy") ? (windEnabled ? "windpy" : nil) : $0
+    }
+    if requested == nil, id == "IDX:CI005834", last == nil || (fromSnapshot && backfill) {
+      candidates.append(MarketAdapters.windSnapshot)
     }
     let byDay = Dictionary(uniqueKeysWithValues: before.map { ($0.day, $0) })
     let patchedDays = Set(patched)
@@ -194,6 +207,13 @@ actor NativeSync {
           throw EngineFailure("无可写入的已收盘行情")
         }
         if let settled, latest < settled { throw EngineFailure("来源返回的历史末日早于库内数据") }
+        if fromSnapshot, full {
+          let priorDays = Set(byDay.keys.filter { $0 >= start })
+          let fetchedDays = Set(rows.compactMap { $0["date"] as? String })
+          guard priorDays.isSubset(of: fetchedDays) else {
+            throw EngineFailure("来源返回的日线未覆盖已有历史")
+          }
+        }
         if !full {
           let matched = rows.compactMap { r -> (QuoteRow, Candle)? in
             guard let day = r["date"] as? String, !patchedDays.contains(day),
@@ -270,6 +290,10 @@ actor NativeSync {
     if market != "IDX" && market != "FUT" {
       try await earnings(
         id, source: src, start: start, end: end, checked: old["last_earnings_at"] as? String)
+    }
+    if src == MarketAdapters.windSnapshot {
+      let note = (failures.isEmpty ? "" : failures.joined(separator: "；") + "；") + "已载入 Wind 历史快照"
+      return try await fill(id, primary: src, end: end, note: note)
     }
     return day < end ? try await fill(id, primary: src, end: end) : "已更新至 " + day
   }

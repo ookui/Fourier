@@ -40,7 +40,7 @@ struct InstrumentForm: View {
       Grid(alignment: .leading, horizontalSpacing: 15, verticalSpacing: 12) {
         GridRow {
           Text("代码")
-          TextField("NVDA、700、600519、SPX 或 BTC.CME", text: $query).disabled(edit)
+          TextField("PDD.US、700、600519 或中信半导体指数", text: $query).disabled(edit)
         }
         GridRow {
           Text("名称")
@@ -54,8 +54,8 @@ struct InstrumentForm: View {
           Text("基准")
           Picker("", selection: $bench) {
             Text("使用市场默认值").tag("")
-            ForEach(["SPX", "NDX", "HSI", "HSTECH", "CSI300", "CYB", "STAR50"], id: \.self) {
-              Text($0).tag("IDX:" + $0)
+            ForEach(m.home["index_options"].array, id: \.selfID) { option in
+              Text(option["name"].string).tag(option.selfID)
             }
           }.labelsHidden()
         }
@@ -69,7 +69,7 @@ struct InstrumentForm: View {
         }
       }.textFieldStyle(.roundedBorder)
       if !edit {
-        Text("股票填代码即可；期货用 Wind 风格代码：BTC.CME、ETH.CME、ES.CME、NQ.CME、GC.CMX、SI.CMX、HG.CMX、CL.NYM（连续合约）。")
+        Text("美股可填 PDD 或 PDD.US。指数可填中信半导体指数或 CI005834.WI。期货用连续合约代码，如 BTC.CME、ES.CME、GC.CMX。")
           .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       if !error.isEmpty {

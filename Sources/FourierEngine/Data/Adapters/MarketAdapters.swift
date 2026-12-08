@@ -36,8 +36,8 @@ final class MarketAdapters: @unchecked Sendable {
 
   func yahoo(_ id: String) throws -> YahooMarketData {
     let s = try store.catalog.resolve(id)
-    guard let symbol = s["yfinance"] as? String, let region = s["region"] as? String else {
-      throw EngineFailure("行情代码缺失")
+    guard let symbol = s["yfinance"] as? String, !symbol.isEmpty, let region = s["region"] as? String else {
+      throw EngineFailure("Yahoo 未配置此资产的行情代码")
     }
     return YahooMarketData(
       http: request("yfinance", id: id), auth: auth, symbol: symbol, region: region)
@@ -57,6 +57,17 @@ final class MarketAdapters: @unchecked Sendable {
       let tolerance =
         QuoteRows.number((store.config["sync"] as? QuoteRow)?["quote_rounding_relative"]) ?? 0
       let sessions = try calendar.sessions(id, after: MarketDay.offset(start, by: -1), through: end)
+      if source == Self.windSnapshot, id == "IDX:CI005834", action == "history" {
+        let file = resources.appendingPathComponent("engine/data/CI005834.json")
+        let bytes = try Data(contentsOf: file)
+        guard var rows = try JSONSerialization.jsonObject(with: bytes) as? [QuoteRow] else {
+          throw EngineFailure("中信半导体指数历史文件格式错误")
+        }
+        for i in rows.indices { rows[i]["factor"] = 1.0 }
+        let valid = try QuoteRows.normalized(rows, sessions: Set(sessions), tolerance: tolerance, settlement: false)
+        try store.usage(source, id, "CI005834.WI 日线快照", valid.count, true, "", 7)
+        return ["rows": valid, "profile": QuoteRow()] as QuoteRow
+      }
       if source == "yfinance"
         || (source == "akshare" && action == "factors" && id.hasPrefix("IDX:"))
       {
@@ -119,4 +130,8 @@ final class MarketAdapters: @unchecked Sendable {
       throw error
     }
   }
+}
+
+extension MarketAdapters {
+  static let windSnapshot = "Wind 历史快照"
 }

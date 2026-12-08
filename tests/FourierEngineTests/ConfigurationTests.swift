@@ -14,6 +14,15 @@ struct ConfigurationTests {
         #expect(try symbols.resolve("HK:0700")["akshare"] as? String == "00700")
         #expect(try symbols.resolve("FUT:BTC.CME")["akshare"] is NSNull)
         #expect(try symbols.resolve("IDX:SPX")["wind"] as? String == "SPX.GI")
+        #expect(try symbols.parse(" pdd.us ") == "US:PDD")
+        #expect(try symbols.parse("US:BRK.B.US") == "US:BRK.B")
+        #expect(try symbols.resolve("US:PDD.US")["wind"] as? String == "PDD.O")
+        #expect(try symbols.resolve("US:PDD.US")["yfinance"] as? String == "PDD")
+        for query in ["中信半导体指数", "半导体（中信）", "ci005834.wi", "CI005834"] {
+            #expect(try symbols.parse(query) == "IDX:CI005834")
+        }
+        #expect(try symbols.resolve("IDX:CI005834")["wind"] as? String == "CI005834.WI")
+        #expect(throws: EngineFailure.self) { try symbols.parse("HK:PDD.US") }
         #expect(throws: EngineFailure.self) { try symbols.parse("123456") }
         #expect(throws: EngineFailure.self) { try symbols.parse("CN:NVDA") }
     }

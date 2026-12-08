@@ -19,6 +19,20 @@ struct StorageTests {
         ["date": date, "open": price, "high": price + 1, "low": price - 1, "close": price, "volume": 100, "factor": factor]
     }
 
+    @Test func addingPDDReopensLegacyHoldingAndNotes() throws {
+        try workspace { store in
+            try store.execute("INSERT INTO instruments(id,market,code,name,archived) VALUES('US:PDD.US','US','PDD.US','拼多多',1)")
+            try store.execute("INSERT INTO notes(instrument_id,method,body_md) VALUES('US:PDD.US','stage','旧笔记')")
+            for input in ["PDD", "pdd.us"] {
+                let id = try store.add(input)
+                #expect(id == "US:PDD.US")
+                #expect(try store.inst(id)["archived"] as? Int == 0)
+                #expect(try store.notes(id, method: "stage").first?["body_md"] as? String == "旧笔记")
+            }
+            #expect(try store.one("SELECT id FROM instruments WHERE id='US:PDD'").isEmpty)
+        }
+    }
+
     @Test func snapshotAndRoundTripHistory() throws {
         try workspace { store in
             let id = "US:NVDA"

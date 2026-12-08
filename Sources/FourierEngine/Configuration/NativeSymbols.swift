@@ -32,6 +32,13 @@ struct NativeSymbols {
             .split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
         var code = parts.last.map(String.init) ?? ""
         code = yahooFutures[code] ?? code
+        if let key = indices.first(where: { $0.value[4].uppercased() == code })?.key {
+            code = key
+        } else if ["半导体(中信)", "半导体（中信）", "中信半导体"].contains(code) {
+            code = "CI005834"
+        } else if code.hasSuffix(".WI"), let key = indices.first(where: { $0.value[1] == code })?.key {
+            code = key
+        }
         func matches(_ pattern: String) -> Bool { code.range(of: pattern, options: .regularExpression) != nil }
         let market: String
         if indices[code] != nil { market = "IDX" }
@@ -51,8 +58,9 @@ struct NativeSymbols {
             market = "HK"
             let digits = code.prefix(while: { $0 != "." })
             code = String(format: "%04d", Int(digits)!)
-        } else if matches(#"^[A-Z]+([.-][A-Z]+)?\z"#) {
+        } else if matches(#"^[A-Z]+([.-][A-Z]+)?(\.US)?\z"#) {
             market = "US"
+            code = Self.usTicker(code)
         } else {
             throw EngineFailure("请输入有效证券代码。期货支持 " + futureOrder.joined(separator: "、"))
         }
@@ -60,10 +68,15 @@ struct NativeSymbols {
         return market + ":" + code
     }
 
+    private static func usTicker(_ code: String) -> String {
+        code.hasSuffix(".US") ? String(code.dropLast(3)) : code
+    }
+
     func resolve(_ id: String) throws -> [String: Any] {
         let parts = id.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2 else { throw EngineFailure("请输入有效证券代码") }
-        let market = String(parts[0]), code = String(parts[1])
+        let market = String(parts[0])
+        let code = market == "US" ? Self.usTicker(String(parts[1])) : String(parts[1])
         var region = market, wind = code, yahoo = code, name = code
         var ak: Any = String(code.prefix(while: { $0 != "." })), currency: String?
         switch market {

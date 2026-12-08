@@ -74,6 +74,38 @@ struct SyncTests {
     try await test(sync, store, data)
   }
 
+  @Test func citicSnapshotThenWindRecovery() async throws {
+    try await withSync { sync, store, fixture in
+      let id = try store.add("中信半导体指数")
+      let calendar = try TradingCalendar(resources: store.resources, config: store.config)
+      let wind = try NativeWindSession(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                       resources: store.resources, config: store.config)
+      defer { wind.close() }
+      let offline = NativeSync(store: store, calendar: calendar, resources: store.resources, wind: wind)
+      _ = try await offline.sync(id, cutoff: "2026-12-07")
+      let frame = try store.frame(id)
+      #expect(frame.count == 1701)
+      #expect(frame.first?.day == "2019-12-02")
+      #expect(frame.last?.day == "2026-12-07")
+      #expect(frame.last?.close == 2689.17)
+      #expect(frame.last?.volume == 3377571700)
+      _ = try await offline.sync(id, cutoff: "2026-12-08")
+      #expect(try store.state(id)["status"] as? String == "离线")
+      #expect(try store.frame(id).last?.day == "2026-12-07")
+      var cfg = store.config
+      var sources = cfg["sources"] as! QuoteRow
+      sources["wind"] = ["mode": "auto"]
+      cfg["sources"] = sources
+      store.config = cfg
+      fixture.rows = frame.map { bar($0.day, $0.close) } + [bar("2026-12-08", 2700)]
+      _ = try await sync.sync(id, cutoff: "2026-12-08")
+      #expect(fixture.calls == ["windpy:history"])
+      #expect(try store.inst(id)["primary_source"] as? String == "windpy")
+      #expect(try store.frame(id).last?.day == "2026-12-08")
+      #expect(try store.one("SELECT count(*) n FROM bars_daily_archive WHERE instrument_id=?", [id])["n"] as? Int == 1701)
+    }
+  }
+
   @Test func unchangedFactorRevisionAndArchive() async throws {
     try await withSync { sync, store, data in
       let id = "US:NVDA"
